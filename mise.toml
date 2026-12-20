@@ -1,0 +1,60 @@
+[settings]
+experimental = true
+lockfile = true
+
+[tools]
+node = "26.15.1"
+pnpm = "12.30.1"
+hk = "2.18.0"
+pitchfork = "2.39.0"
+
+[env]
+PORT = "3100"
+HOST = "127.0.0.1"
+
+[tasks.install]
+description = "Install project dependencies"
+run = "pnpm install"
+
+[tasks."dev:backend"]
+description = "Start the Fastify backend in watch mode"
+run = "pnpm run dev:backend"
+
+[tasks."dev:frontend"]
+description = "Start the Vite frontend dev server"
+run = "pnpm run dev:frontend"
+
+[tasks.build]
+description = "Build backend and frontend"
+run = "pnpm run build"
+
+[tasks.test]
+description = "Run tests"
+run = "pnpm run test"
+
+[tasks.lint]
+description = "Lint the workspace with oxlint"
+run = "pnpm run lint"
+
+[tasks.typecheck]
+description = "Type-check the workspace with tsc --noEmit"
+run = "pnpm run typecheck"
+
+[tasks.check]
+description = "Run lint, typecheck, and tests"
+run = [
+  { task = "lint" },
+  { task = "typecheck" },
+  { task = "test" },
+]
+
+[daemons.backend]
+task = "dev:backend"
+ready_port = 3100
+
+[daemons.frontend]
+task = "dev:frontend"
+ready_port = 5173
+
+[daemon_groups]
+default = ["backend", "frontend"]

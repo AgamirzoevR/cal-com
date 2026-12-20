@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.vite/
+.vitest/
+*.tsbuildinfo
+
+.env
+.env.*
+!.env.example
+
+mise.local.toml
+mise.local.lock
+.mise/
+
+docs/implementation_plan.md
