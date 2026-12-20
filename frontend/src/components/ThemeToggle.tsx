@@ -38,7 +38,7 @@ function ThemeToggle() {
       type="button"
       variant="ghost"
       size="icon"
-      className="motion-reduce:transition-none"
+      className="motion-reduce:transition-none motion-reduce:active:translate-y-0"
       aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
       onClick={handleToggle}
     >

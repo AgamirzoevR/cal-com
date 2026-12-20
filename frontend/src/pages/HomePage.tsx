@@ -70,7 +70,7 @@ function HomePage() {
             {steps.map((step, index) => (
               <li
                 key={step.title}
-                className="motion-safe:animate-card-enter"
+                className="motion-safe:animate-enter"
                 style={{ animationDelay: `${index * 120}ms` }}
               >
                 <Card className="h-full motion-safe:transition-transform motion-safe:hover:-translate-y-1">

@@ -10,17 +10,19 @@
     />
     <title>Запись на звонок</title>
     <script>
+      // Keep in sync with frontend/src/lib/theme.ts; runs before paint to avoid a flash.
       (function () {
+        var stored = null
         try {
-          var stored = localStorage.getItem('theme')
-          var prefersDark =
-            typeof window.matchMedia === 'function' &&
-            window.matchMedia('(prefers-color-scheme: dark)').matches
-          var isDark = stored === 'dark' || (stored !== 'light' && prefersDark)
-          document.documentElement.classList.toggle('dark', isDark)
+          stored = localStorage.getItem('theme')
         } catch {
-          // Ignore storage errors and keep the default light theme.
+          // Storage may be unavailable; fall back to the system preference.
         }
+        var prefersDark =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches
+        var isDark = stored === 'dark' || (stored !== 'light' && prefersDark)
+        document.documentElement.classList.toggle('dark', isDark)
       })()
     </script>
   </head>

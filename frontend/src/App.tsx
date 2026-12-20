@@ -18,7 +18,7 @@ function Layout() {
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-12">
-        <div key={location.pathname} className="motion-safe:animate-page-enter">
+        <div key={location.pathname} className="motion-safe:animate-enter">
           <Outlet />
         </div>
       </main>

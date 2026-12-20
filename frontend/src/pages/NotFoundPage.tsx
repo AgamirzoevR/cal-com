@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { HomeLink } from '@/components/HomeLink'
 
 function NotFoundPage() {
   return (
@@ -7,12 +7,7 @@ function NotFoundPage() {
       <div className="flex flex-col gap-4">
         <h1 className="text-4xl font-semibold tracking-tight">Страница не найдена</h1>
         <div>
-          <Link
-            to="/"
-            className="text-sm font-medium text-primary underline underline-offset-4 hover:text-primary/80"
-          >
-            На главную
-          </Link>
+          <HomeLink />
         </div>
       </div>
     </>

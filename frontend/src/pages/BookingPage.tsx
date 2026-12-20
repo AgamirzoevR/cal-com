@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { HomeLink } from '@/components/HomeLink'
 
 function BookingPage() {
   return (
@@ -10,12 +10,7 @@ function BookingPage() {
           Запись пока недоступна: здесь появится выбор типа встречи, дня и времени.
         </p>
         <div>
-          <Link
-            to="/"
-            className="text-sm font-medium text-primary underline underline-offset-4 hover:text-primary/80"
-          >
-            На главную
-          </Link>
+          <HomeLink />
         </div>
       </div>
     </>

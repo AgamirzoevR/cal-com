@@ -1,5 +1,6 @@
 export type Theme = 'light' | 'dark'
 
+// Mirrored in the pre-paint inline script in frontend/index.html.
 const STORAGE_KEY = 'theme'
 
 function getSystemTheme(): Theme {
