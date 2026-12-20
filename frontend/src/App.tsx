@@ -1,12 +1,40 @@
-import { Button } from '@/components/ui/button'
+import { Link, Outlet, Route, Routes, useLocation } from 'react-router'
+import { ThemeToggle } from '@/components/ThemeToggle'
+import { BookingPage } from '@/pages/BookingPage'
+import { HomePage } from '@/pages/HomePage'
+import { NotFoundPage } from '@/pages/NotFoundPage'
+
+function Layout() {
+  const location = useLocation()
+
+  return (
+    <div className="flex min-h-svh flex-col">
+      <header className="border-b">
+        <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between px-4">
+          <Link to="/" className="font-semibold">
+            Запись на звонок
+          </Link>
+          <ThemeToggle />
+        </div>
+      </header>
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-12">
+        <div key={location.pathname} className="motion-safe:animate-page-enter">
+          <Outlet />
+        </div>
+      </main>
+    </div>
+  )
+}
 
 function App() {
   return (
-    <main className="flex min-h-svh flex-col items-center justify-center gap-4">
-      <h1 className="text-2xl font-semibold">cal-com</h1>
-      <p className="text-muted-foreground">Application scaffold</p>
-      <Button type="button">shadcn/ui ready</Button>
-    </main>
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<HomePage />} />
+        <Route path="book" element={<BookingPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
   )
 }
 

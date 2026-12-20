@@ -4,7 +4,25 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>cal-com</title>
+    <meta
+      name="description"
+      content="Запишитесь на звонок без регистрации: выберите тип встречи, затем день и свободный слот на ближайшие 14 дней."
+    />
+    <title>Запись на звонок</title>
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('theme')
+          var prefersDark =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches
+          var isDark = stored === 'dark' || (stored !== 'light' && prefersDark)
+          document.documentElement.classList.toggle('dark', isDark)
+        } catch {
+          // Ignore storage errors and keep the default light theme.
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -21,8 +21,8 @@ Git-хуки: `mise exec -- hk install --mise` устанавливает pre-co
 
 ## Устройство проекта
 
-- pnpm-воркспейс: `backend/` — Fastify + TypeScript (ESM, сборка через `tsc`, dev через `tsx`); `frontend/` — Vite + React + TypeScript + Tailwind CSS + shadcn/ui.
-- Тесты: Vitest в `backend/test/` (сейчас один дымовой тест `/health`).
+- pnpm-воркспейс: `backend/` — Fastify + TypeScript (ESM, сборка через `tsc`, dev через `tsx`); `frontend/` — Vite + React + TypeScript + Tailwind CSS + shadcn/ui, маршруты `/` (главная) и `/book` (страница записи), остальные адреса — «Страница не найдена»; тема переключается классом `dark` на `<html>` и хранится в `localStorage`.
+- Тесты: Vitest в `backend/test/` (дымовой тест `/health`) и `frontend/test/` (компонентные, Testing Library + jsdom).
 - Линтер: `oxlint` (корневой `.oxlintrc.json`); проверка типов: `tsc --noEmit`.
 - Backend слушает `HOST`/`PORT` из `[env]` в `mise.toml` (`127.0.0.1:3100`), frontend — `127.0.0.1:5173`.
 - CI: `.github/workflows/ci.yml` на каждый push/PR вызывает `mise run check`.

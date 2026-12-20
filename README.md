@@ -63,3 +63,4 @@
 ## Ссылки
 
 - Задание и материалы исследования: `docs/research/cal-com.txt`, `docs/research/calcom-reference.md`.
+- Словарь предметной области: `GLOSSARY.md`; архитектурные решения: `docs/adr/`.
