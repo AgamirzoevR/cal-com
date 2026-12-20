@@ -32,3 +32,19 @@ Git-хуки: `mise exec -- hk install --mise` устанавливает pre-co
 - Коммиты — по Conventional Commits: `feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`, `ci:` и т. п. (например, `feat: add booking form`).
 - Разработка — в коротких ветках от актуального `main`; вливать в `main` только после зелёных `mise run check` и CI.
 - Не коммитить `docs/implementation_plan.md` (локальный рабочий план) и секреты/токены.
+
+## Agent skills
+
+Скиллы — набор `mattpocock/skills`, установленный глобально (`npx skills@latest add mattpocock/skills`). Скиллы с `disable-model-invocation` (`setup-matt-pocock-skills`, `grill-with-docs`, `wayfinder`, `to-spec`, `to-tickets`, `implement`, `implement-spec`, `triage` и др.) не показываются в списке доступных скиллов: их вызывают просьбой по имени («Запусти скилл `wayfinder`»).
+
+### Issue tracker
+
+Задачи, карты решений, спецификации и тикеты — GitHub Issues репозитория `AgamirzoevR/cal-com` (через `gh`). См. `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Метки разбора задач — значения по умолчанию: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. См. `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Один контекст: словарь — `GLOSSARY.md` в корне репозитория, решения — `docs/adr/`. См. `docs/agents/domain.md`.
