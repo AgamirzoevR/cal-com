@@ -16,4 +16,7 @@ mise.local.toml
 mise.local.lock
 .mise/
 
+opencode.local.json
+opencode.local.jsonc
+
 docs/implementation_plan.md
