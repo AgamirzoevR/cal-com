@@ -3,3 +3,57 @@
 export type ClientOptions = {
     baseUrl: 'http://127.0.0.1:3100' | (string & {});
 };
+
+export type CreateMeetingTypeRequest = {
+    id: string;
+    title: string;
+    description?: string;
+    durationMinutes: number;
+};
+
+export type ErrorResponse = {
+    code: string;
+    message: string;
+    fieldErrors?: Array<FieldError>;
+};
+
+export type FieldError = {
+    field: string;
+    message: string;
+};
+
+export type MeetingType = {
+    id: string;
+    title: string;
+    description: string;
+    durationMinutes: number;
+};
+
+export type CreateMeetingTypeData = {
+    body: CreateMeetingTypeRequest;
+    path?: never;
+    query?: never;
+    url: '/api/meeting-types';
+};
+
+export type CreateMeetingTypeErrors = {
+    /**
+     * The server could not understand the request due to invalid syntax.
+     */
+    400: ErrorResponse;
+    /**
+     * The request conflicts with the current state of the server.
+     */
+    409: ErrorResponse;
+};
+
+export type CreateMeetingTypeError = CreateMeetingTypeErrors[keyof CreateMeetingTypeErrors];
+
+export type CreateMeetingTypeResponses = {
+    /**
+     * The request has succeeded and a new resource has been created as a result.
+     */
+    201: MeetingType;
+};
+
+export type CreateMeetingTypeResponse = CreateMeetingTypeResponses[keyof CreateMeetingTypeResponses];

@@ -3,6 +3,7 @@ import { ThemeToggle } from '@/components/ThemeToggle'
 import { BookingPage } from '@/pages/BookingPage'
 import { HomePage } from '@/pages/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+import { OwnerPage } from '@/pages/OwnerPage'
 
 function Layout() {
   const location = useLocation()
@@ -32,6 +33,7 @@ function App() {
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
         <Route path="book" element={<BookingPage />} />
+        <Route path="owner" element={<OwnerPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

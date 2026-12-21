@@ -2,6 +2,8 @@ import Fastify, {
   type FastifyInstance,
   type FastifyServerOptions,
 } from 'fastify'
+import { invalidRequestError } from './errors.js'
+import { registerMeetingTypeRoutes } from './meeting-types.js'
 import { createInMemoryStore, type Store } from './store.js'
 
 export type Clock = () => Date
@@ -26,7 +28,20 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   app.decorate('now', now)
   app.decorate('store', createInMemoryStore())
 
+  app.setErrorHandler((error, _request, reply) => {
+    if (
+      error instanceof Error &&
+      'code' in error &&
+      typeof error.code === 'string' &&
+      error.code.startsWith('FST_ERR_CTP_')
+    ) {
+      return reply.code(400).send(invalidRequestError())
+    }
+    return reply.send(error)
+  })
+
   app.get('/health', async () => ({ status: 'ok' }))
+  registerMeetingTypeRoutes(app)
 
   return app
 }
