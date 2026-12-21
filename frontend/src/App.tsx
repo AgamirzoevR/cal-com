@@ -2,7 +2,9 @@ import { Link, Outlet, Route, Routes, useLocation } from 'react-router'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { BookingPage } from '@/pages/BookingPage'
 import { HomePage } from '@/pages/HomePage'
+import { MeetingTypePage } from '@/pages/MeetingTypePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+import { OwnerPage } from '@/pages/OwnerPage'
 
 function Layout() {
   const location = useLocation()
@@ -32,6 +34,8 @@ function App() {
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
         <Route path="book" element={<BookingPage />} />
+        <Route path="book/:id" element={<MeetingTypePage />} />
+        <Route path="owner" element={<OwnerPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

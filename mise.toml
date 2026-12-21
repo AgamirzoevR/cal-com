@@ -13,8 +13,12 @@ PORT = "3100"
 HOST = "127.0.0.1"
 
 [tasks.install]
-description = "Install project dependencies"
+description = "Install project dependencies (without Playwright browsers)"
 run = "pnpm install"
+
+[tasks.generate]
+description = "Generate OpenAPI spec from TypeSpec and the frontend SDK from OpenAPI"
+run = "pnpm run generate"
 
 [tasks."dev:backend"]
 description = "Start the Fastify backend in watch mode"
@@ -29,8 +33,16 @@ description = "Build backend and frontend"
 run = "pnpm run build"
 
 [tasks.test]
-description = "Run tests"
+description = "Run backend and frontend Vitest suites and the Playwright browser scenario"
 run = "pnpm run test"
+
+[tasks."test:e2e"]
+description = "Run the Playwright browser scenario in Chromium"
+run = "pnpm run test:e2e"
+
+[tasks."playwright:install"]
+description = "Install Chromium for Playwright once locally (not part of install)"
+run = "pnpm exec playwright install chromium"
 
 [tasks.lint]
 description = "Lint the workspace with oxlint"
@@ -41,7 +53,7 @@ description = "Type-check the workspace with tsc --noEmit"
 run = "pnpm run typecheck"
 
 [tasks.check]
-description = "Run lint, typecheck, and tests"
+description = "Run lint, typecheck, Vitest suites, and Playwright scenario"
 run = [
   { task = "lint" },
   { task = "typecheck" },
