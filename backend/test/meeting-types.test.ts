@@ -3,6 +3,7 @@ import { startTestApp, type TestApp } from './helpers/http.js'
 import { expectOpenApiResponse, loadProjectOpenApiDocument } from './helpers/openapi.js'
 
 const createMeetingTypeOperation = { method: 'POST', path: '/api/meeting-types' } as const
+const listMeetingTypesOperation = { method: 'GET', path: '/api/meeting-types' } as const
 const fixedNow = new Date('2026-12-21T05:00:00Z')
 
 const fieldMessages = {
@@ -305,6 +306,129 @@ describe('POST /api/meeting-types', () => {
         ErrorResponse: expect.objectContaining({ type: 'object' }),
         FieldError: expect.objectContaining({ type: 'object' }),
       },
+    })
+  })
+})
+
+describe('GET /api/meeting-types', () => {
+  let api: TestApp
+
+  beforeEach(async () => {
+    api = await startTestApp({ now: () => fixedNow })
+  })
+
+  afterEach(async () => {
+    await api.close()
+  })
+
+  it('возвращает пустой каталог в виде JSON-массива []', async () => {
+    const response = await api.request<unknown[]>('/api/meeting-types')
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toContain('application/json')
+    expect(response.body).toEqual([])
+    expectOpenApiResponse(response, listMeetingTypesOperation)
+  })
+
+  it('возвращает типы встреч в порядке создания с полной формой объектов', async () => {
+    const meetingTypes = [
+      {
+        id: 'intro-call',
+        title: 'Знакомство',
+        description: 'Обсудим задачу и сроки',
+        durationMinutes: 30,
+      },
+      {
+        id: 'consultation-60',
+        title: 'Консультация',
+        durationMinutes: 60,
+      },
+      {
+        id: 'deep-dive',
+        title: 'Подробный разбор',
+        description: '  ',
+        durationMinutes: 540,
+      },
+    ]
+
+    for (const meetingType of meetingTypes) {
+      const created = await api.request('/api/meeting-types', {
+        method: 'POST',
+        json: meetingType,
+      })
+      expect(created.status).toBe(201)
+      expectOpenApiResponse(created, createMeetingTypeOperation)
+    }
+
+    const response = await api.request('/api/meeting-types')
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toContain('application/json')
+    expect(response.body).toEqual([
+      {
+        id: 'intro-call',
+        title: 'Знакомство',
+        description: 'Обсудим задачу и сроки',
+        durationMinutes: 30,
+      },
+      {
+        id: 'consultation-60',
+        title: 'Консультация',
+        description: '',
+        durationMinutes: 60,
+      },
+      {
+        id: 'deep-dive',
+        title: 'Подробный разбор',
+        description: '',
+        durationMinutes: 540,
+      },
+    ])
+    expectOpenApiResponse(response, listMeetingTypesOperation)
+  })
+
+  it('добавляет новый тип встречи в конец каталога', async () => {
+    for (const id of ['first-call', 'second-call']) {
+      const created = await api.request('/api/meeting-types', {
+        method: 'POST',
+        json: validBody({ id }),
+      })
+      expect(created.status).toBe(201)
+    }
+
+    await api.request('/api/meeting-types', {
+      method: 'POST',
+      json: validBody({ id: 'third-call' }),
+    })
+
+    const response = await api.request<Array<{ id: string }>>('/api/meeting-types')
+
+    expect(response.status).toBe(200)
+    expect(response.body.map((meetingType) => meetingType.id)).toEqual([
+      'first-call',
+      'second-call',
+      'third-call',
+    ])
+    expectOpenApiResponse(response, listMeetingTypesOperation)
+  })
+
+  it('описывает операцию GET в сгенерированной OpenAPI-спецификации', () => {
+    const document = loadProjectOpenApiDocument()
+    const paths = document.paths as Record<string, unknown>
+    const pathItem = paths['/api/meeting-types'] as Record<string, unknown>
+    const get = pathItem.get as {
+      responses?: Record<string, unknown>
+      parameters?: unknown[]
+    }
+    const response = get.responses?.['200'] as {
+      content?: Record<string, { schema?: Record<string, unknown> }>
+    }
+
+    expect(Object.keys(get.responses ?? {})).toEqual(['200'])
+    expect(get.parameters).toEqual([])
+    expect(response.content?.['application/json']?.schema).toMatchObject({
+      type: 'array',
+      items: { $ref: '#/components/schemas/MeetingType' },
     })
   })
 })

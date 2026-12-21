@@ -92,6 +92,8 @@ export function validateCreateMeetingType(body: Record<string, unknown>): Valida
 }
 
 export function registerMeetingTypeRoutes(app: FastifyInstance): void {
+  app.get('/api/meeting-types', async () => [...app.store.meetingTypes.values()])
+
   app.post('/api/meeting-types', async (request, reply) => {
     const body: unknown = request.body
     if (!isRecord(body)) {

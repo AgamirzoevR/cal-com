@@ -33,6 +33,13 @@ model ErrorResponse {
 }
 
 @route("/api/meeting-types")
+@get
+op listMeetingTypes(): {
+  @statusCode statusCode: 200;
+  @body body: MeetingType[];
+};
+
+@route("/api/meeting-types")
 @post
 op createMeetingType(
   @body body: CreateMeetingTypeRequest,

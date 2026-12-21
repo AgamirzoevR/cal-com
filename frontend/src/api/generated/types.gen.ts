@@ -29,6 +29,22 @@ export type MeetingType = {
     durationMinutes: number;
 };
 
+export type ListMeetingTypesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/meeting-types';
+};
+
+export type ListMeetingTypesResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: Array<MeetingType>;
+};
+
+export type ListMeetingTypesResponse = ListMeetingTypesResponses[keyof ListMeetingTypesResponses];
+
 export type CreateMeetingTypeData = {
     body: CreateMeetingTypeRequest;
     path?: never;

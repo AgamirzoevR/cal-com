@@ -68,7 +68,7 @@ describe('приложение по адресу', () => {
     expect(document.title).toBe('Запись на звонок')
   })
 
-  it('по CTA открывает заглушку страницы записи, а ссылка возвращает на главную', async () => {
+  it('по CTA открывает страницу записи, а ссылка в шапке возвращает на главную', async () => {
     const user = userEvent.setup()
     renderAt('/')
 
@@ -76,13 +76,15 @@ describe('приложение по адресу', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Запись' })).toBeInTheDocument()
     expect(
-      screen.getByText(
+      screen.queryByText(
         'Запись пока недоступна: здесь появится выбор типа встречи, дня и времени.',
       ),
-    ).toBeInTheDocument()
+    ).not.toBeInTheDocument()
     expect(document.title).toBe('Запись — Запись на звонок')
 
-    await user.click(screen.getByRole('link', { name: 'На главную' }))
+    await user.click(
+      within(screen.getByRole('banner')).getByRole('link', { name: 'Запись на звонок' }),
+    )
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Запишитесь на звонок без регистрации' }),
