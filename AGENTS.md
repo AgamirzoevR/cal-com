@@ -30,6 +30,7 @@ Git-хуки: `mise exec -- hk install --mise` устанавливает pre-co
 ## Правила
 
 - Коммиты — по Conventional Commits: `feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`, `ci:` и т. п. (например, `feat: add booking form`).
+- Коммит реализации ссылается на тикет, который он закрывает, например: `feat: запись на свободный слот (#12)`.
 - Разработка — в коротких ветках от актуального `main`; вливать в `main` только после зелёных `mise run check` и CI.
 - Не коммитить `docs/implementation_plan.md` (локальный рабочий план) и секреты/токены.
 
