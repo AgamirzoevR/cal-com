@@ -9,6 +9,7 @@
   "scripts": {
     "dev:backend": "pnpm --filter @cal-com/backend dev",
     "dev:frontend": "pnpm --filter @cal-com/frontend dev",
+    "generate": "pnpm --filter @cal-com/contract generate",
     "build": "pnpm -r build",
     "test": "pnpm -r --if-present test",
     "lint": "oxlint --deny-warnings",

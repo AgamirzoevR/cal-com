@@ -1,0 +1,11 @@
+openapi: 3.0.0
+info:
+  title: Запись на звонок
+  version: 0.0.0
+tags: []
+paths: {}
+components: {}
+servers:
+  - url: http://127.0.0.1:3100
+    description: Local development
+    variables: {}

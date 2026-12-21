@@ -5,8 +5,9 @@
 Инструменты и версии зафиксированы в `mise.toml` и `mise.lock`. Команды запускаются через `mise`:
 
 - `mise install` — установить инструменты (Node, pnpm, hk, pitchfork).
-- `mise run install` — установить зависимости pnpm-воркспейса.
-- `mise run check` — линтер, проверка типов и тесты (обязателен перед коммитом; та же команда в CI и Git-хуке).
+- `mise run install` — установить зависимости pnpm-воркспейса, включая генераторы контракта.
+- `mise run generate` — сгенерировать `contract/openapi/openapi.yaml` из TypeSpec и SDK `frontend/src/api/generated/` из OpenAPI (также доступно как `pnpm run generate`).
+- `mise run check` — линтер, проверка типов и тесты (обязателен перед коммитом; та же команда в CI и Git-хуке). Линтер также запрещает прямые `fetch`, `XMLHttpRequest` и ручные HTTP-запросы во фронтенде вне `frontend/src/api/generated/`.
 - `mise run lint`, `mise run typecheck`, `mise run test`, `mise run build` — отдельные проверки и сборка.
 - `mise run dev:backend`, `mise run dev:frontend` — запуск серверов вручную.
 
@@ -21,7 +22,9 @@ Git-хуки: `mise exec -- hk install --mise` устанавливает pre-co
 
 ## Устройство проекта
 
-- pnpm-воркспейс: `backend/` — Fastify + TypeScript (ESM, сборка через `tsc`, dev через `tsx`); `frontend/` — Vite + React + TypeScript + Tailwind CSS + shadcn/ui, маршруты `/` (главная) и `/book` (страница записи), остальные адреса — «Страница не найдена»; тема переключается классом `dark` на `<html>` и хранится в `localStorage`.
+- pnpm-воркспейс: `backend/` — Fastify + TypeScript (ESM, сборка через `tsc`, dev через `tsx`); `contract/` — TypeSpec-контракт (`main.tsp`, `tspconfig.yaml`) и конфигурация `@hey-api/openapi-ts`; `frontend/` — Vite + React + TypeScript + Tailwind CSS + shadcn/ui, маршруты `/` (главная) и `/book` (страница записи), остальные адреса — «Страница не найдена»; тема переключается классом `dark` на `<html>` и хранится в `localStorage`.
+- Контракт Design First: TypeSpec → OpenAPI → SDK. Генерируемые пути: `contract/openapi/openapi.yaml` и `frontend/src/api/generated/` (оба закоммичены). Ручные правки этих файлов запрещены: меняйте `contract/main.tsp` и запускайте `mise run generate`; CI повторяет генерацию и проверяет отсутствие расхождений.
+- Генератора серверных артефактов для Fastify нет, поэтому backend реализуется по контракту и проверяется API-тестами на совпадение с OpenAPI. Фронтенд обращается к API только через сгенерированный SDK; прямые `fetch`, `XMLHttpRequest` и ручной HTTP вне `frontend/src/api/generated/` запрещены и отклоняются проверкой `mise run check`.
 - Тесты: Vitest в `backend/test/` (дымовой тест `/health`) и `frontend/test/` (компонентные, Testing Library + jsdom).
 - Линтер: `oxlint` (корневой `.oxlintrc.json`); проверка типов: `tsc --noEmit`.
 - Backend слушает `HOST`/`PORT` из `[env]` в `mise.toml` (`127.0.0.1:3100`), frontend — `127.0.0.1:5173`.

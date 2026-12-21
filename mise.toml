@@ -16,6 +16,10 @@ HOST = "127.0.0.1"
 description = "Install project dependencies"
 run = "pnpm install"
 
+[tasks.generate]
+description = "Generate OpenAPI spec from TypeSpec and the frontend SDK from OpenAPI"
+run = "pnpm run generate"
+
 [tasks."dev:backend"]
 description = "Start the Fastify backend in watch mode"
 run = "pnpm run dev:backend"
