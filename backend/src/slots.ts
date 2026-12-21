@@ -6,6 +6,7 @@ import {
   getBookingWindow,
   getDayOfWeek,
   moscowTimeToUtc,
+  toMoscowDateString,
   type BookingWindow,
 } from './time.js'
 
@@ -90,6 +91,32 @@ export function getDaySlotIntervals(
 
 function isWorkingDay(date: string): boolean {
   return WORKING_DAYS_OF_WEEK.has(getDayOfWeek(date))
+}
+
+export interface IsSlotAvailableInput {
+  now: Date
+  start: Date
+  durationMinutes: number
+}
+
+export function isSlotAvailable(input: IsSlotAvailableInput): boolean {
+  const { now, start, durationMinutes } = input
+  if (start.getTime() <= now.getTime()) {
+    return false
+  }
+
+  const bookingWindow = getBookingWindow(now)
+  const localDate = toMoscowDateString(start)
+  if (localDate < bookingWindow.startDate || localDate > bookingWindow.endDate) {
+    return false
+  }
+  if (!isWorkingDay(localDate)) {
+    return false
+  }
+
+  return getDaySlotIntervals(localDate, durationMinutes).some(
+    (interval) => interval.start.getTime() === start.getTime(),
+  )
 }
 
 export function buildSlotsResponse(input: BuildSlotsResponseInput): SlotsResponse {

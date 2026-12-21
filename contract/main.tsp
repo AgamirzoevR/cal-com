@@ -60,6 +60,37 @@ model SlotsResponse {
   days: DaySlots[];
 }
 
+model MeetingTypeSummary {
+  id: string;
+  title: string;
+}
+
+model GuestDetails {
+  name: string;
+  email: string;
+  comment: string;
+}
+
+model GuestDetailsInput {
+  name: string;
+  email: string;
+  comment?: string;
+}
+
+model CreateReservationRequest {
+  meetingTypeId: string;
+  start: string;
+  guest: GuestDetailsInput;
+}
+
+model Reservation {
+  id: string;
+  meetingType: MeetingTypeSummary;
+  start: string;
+  end: string;
+  guest: GuestDetails;
+}
+
 @route("/api/meeting-types")
 @get
 op listMeetingTypes(): {
@@ -101,6 +132,21 @@ op getMeetingTypeSlots(
 ): {
   @statusCode statusCode: 200;
   @body body: SlotsResponse;
+} | {
+  @statusCode statusCode: 404;
+  @body body: ErrorResponse;
+};
+
+@route("/api/reservations")
+@post
+op createReservation(
+  @body body: CreateReservationRequest,
+): {
+  @statusCode statusCode: 201;
+  @body body: Reservation;
+} | {
+  @statusCode statusCode: 400;
+  @body body: ErrorResponse;
 } | {
   @statusCode statusCode: 404;
   @body body: ErrorResponse;

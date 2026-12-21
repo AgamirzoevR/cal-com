@@ -4,6 +4,7 @@ import Fastify, {
 } from 'fastify'
 import { invalidRequestError } from './errors.js'
 import { registerMeetingTypeRoutes } from './meeting-types.js'
+import { registerReservationRoutes } from './reservations.js'
 import { createInMemoryStore, type Store } from './store.js'
 
 export type Clock = () => Date
@@ -42,6 +43,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
 
   app.get('/health', async () => ({ status: 'ok' }))
   registerMeetingTypeRoutes(app)
+  registerReservationRoutes(app)
 
   return app
 }

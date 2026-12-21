@@ -7,6 +7,7 @@ import {
   getBookingWindow,
   getDayOfWeek,
   moscowTimeToUtc,
+  parseCanonicalUtcInstant,
   toMoscowDateString,
 } from '../src/time.js'
 
@@ -71,5 +72,19 @@ describe('время и Europe/Moscow', () => {
     expect(formatCanonicalInstant(new Date('2027-01-03T14:00:00.000Z'))).toBe(
       '2027-01-03T14:00:00Z',
     )
+  })
+
+  it('разбирает канонический момент UTC и отклоняет несуществующие даты и другие форматы', () => {
+    expect(parseCanonicalUtcInstant('2026-12-21T07:00:00Z')).toEqual(
+      new Date('2026-12-21T07:00:00Z'),
+    )
+    expect(parseCanonicalUtcInstant('2028-02-29T23:59:59Z')).toEqual(
+      new Date('2028-02-29T23:59:59Z'),
+    )
+    expect(parseCanonicalUtcInstant('2026-02-29T23:59:59Z')).toBeNull()
+    expect(parseCanonicalUtcInstant('2026-04-31T10:00:00Z')).toBeNull()
+    expect(parseCanonicalUtcInstant('2026-12-21T07:00:00.000Z')).toBeNull()
+    expect(parseCanonicalUtcInstant('2026-12-21T07:00:00+00:00')).toBeNull()
+    expect(parseCanonicalUtcInstant('2026-12-21T07:00Z')).toBeNull()
   })
 })

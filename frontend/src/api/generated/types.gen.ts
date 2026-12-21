@@ -16,6 +16,12 @@ export type CreateMeetingTypeRequest = {
     durationMinutes: number;
 };
 
+export type CreateReservationRequest = {
+    meetingTypeId: string;
+    start: string;
+    guest: GuestDetailsInput;
+};
+
 export type DaySlots = {
     date: string;
     slots: Array<Slot>;
@@ -32,11 +38,36 @@ export type FieldError = {
     message: string;
 };
 
+export type GuestDetails = {
+    name: string;
+    email: string;
+    comment: string;
+};
+
+export type GuestDetailsInput = {
+    name: string;
+    email: string;
+    comment?: string;
+};
+
 export type MeetingType = {
     id: string;
     title: string;
     description: string;
     durationMinutes: number;
+};
+
+export type MeetingTypeSummary = {
+    id: string;
+    title: string;
+};
+
+export type Reservation = {
+    id: string;
+    meetingType: MeetingTypeSummary;
+    start: string;
+    end: string;
+    guest: GuestDetails;
 };
 
 export type Slot = {
@@ -155,3 +186,32 @@ export type GetMeetingTypeSlotsResponses = {
 };
 
 export type GetMeetingTypeSlotsResponse = GetMeetingTypeSlotsResponses[keyof GetMeetingTypeSlotsResponses];
+
+export type CreateReservationData = {
+    body: CreateReservationRequest;
+    path?: never;
+    query?: never;
+    url: '/api/reservations';
+};
+
+export type CreateReservationErrors = {
+    /**
+     * The server could not understand the request due to invalid syntax.
+     */
+    400: ErrorResponse;
+    /**
+     * The server cannot find the requested resource.
+     */
+    404: ErrorResponse;
+};
+
+export type CreateReservationError = CreateReservationErrors[keyof CreateReservationErrors];
+
+export type CreateReservationResponses = {
+    /**
+     * The request has succeeded and a new resource has been created as a result.
+     */
+    201: Reservation;
+};
+
+export type CreateReservationResponse = CreateReservationResponses[keyof CreateReservationResponses];

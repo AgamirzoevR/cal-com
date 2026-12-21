@@ -4,6 +4,7 @@ import {
   getDaySlotIntervals,
   getStartTimes,
   intervalsOverlap,
+  isSlotAvailable,
   type TimeInterval,
 } from '../src/slots.js'
 
@@ -336,5 +337,61 @@ describe('слоты Окна записи', () => {
 
     expect(response.days).toHaveLength(14)
     expect(response.days.every((day) => day.slots.length === 0)).toBe(true)
+  })
+})
+
+describe('допустимость старта Слота', () => {
+  const now = new Date('2026-12-21T05:00:00Z')
+
+  it('принимает старт на сетке внутри Окна записи и Рабочих часов строго позже «сейчас»', () => {
+    expect(
+      isSlotAvailable({
+        now,
+        start: new Date('2026-12-21T06:00:00Z'),
+        durationMinutes: 60,
+      }),
+    ).toBe(true)
+    expect(
+      isSlotAvailable({
+        now,
+        start: new Date('2027-01-01T07:00:00Z'),
+        durationMinutes: 60,
+      }),
+    ).toBe(true)
+  })
+
+  it('отклоняет выходной, время вне Рабочих часов, не-сетку, границы Окна и «сейчас»', () => {
+    const cases = [
+      { start: new Date('2026-12-26T07:00:00Z'), durationMinutes: 60 },
+      {
+        now: new Date('2026-12-21T04:00:00Z'),
+        start: new Date('2026-12-21T05:00:00Z'),
+        durationMinutes: 60,
+      },
+      { start: new Date('2026-12-21T15:00:00Z'), durationMinutes: 60 },
+      { start: new Date('2026-12-21T06:30:00Z'), durationMinutes: 60 },
+      { start: new Date('2027-01-04T07:00:00Z'), durationMinutes: 60 },
+      { start: new Date('2026-12-21T14:00:00Z'), durationMinutes: 120 },
+      {
+        now: new Date('2026-12-21T06:00:00Z'),
+        start: new Date('2026-12-21T06:00:00Z'),
+        durationMinutes: 60,
+      },
+      {
+        now: new Date('2026-12-21T07:00:00Z'),
+        start: new Date('2026-12-21T06:00:00Z'),
+        durationMinutes: 60,
+      },
+    ]
+
+    for (const testCase of cases) {
+      expect(
+        isSlotAvailable({
+          now: testCase.now ?? now,
+          start: testCase.start,
+          durationMinutes: testCase.durationMinutes,
+        }),
+      ).toBe(false)
+    }
   })
 })

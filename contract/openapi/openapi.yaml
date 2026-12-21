@@ -89,6 +89,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/reservations:
+    post:
+      operationId: createReservation
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReservationRequest'
 components:
   schemas:
     BookingWindow:
@@ -117,6 +146,19 @@ components:
         durationMinutes:
           type: integer
           format: int32
+    CreateReservationRequest:
+      type: object
+      required:
+        - meetingTypeId
+        - start
+        - guest
+      properties:
+        meetingTypeId:
+          type: string
+        start:
+          type: string
+        guest:
+          $ref: '#/components/schemas/GuestDetailsInput'
     DaySlots:
       type: object
       required:
@@ -153,6 +195,31 @@ components:
           type: string
         message:
           type: string
+    GuestDetails:
+      type: object
+      required:
+        - name
+        - email
+        - comment
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        comment:
+          type: string
+    GuestDetailsInput:
+      type: object
+      required:
+        - name
+        - email
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        comment:
+          type: string
     MeetingType:
       type: object
       required:
@@ -170,6 +237,35 @@ components:
         durationMinutes:
           type: integer
           format: int32
+    MeetingTypeSummary:
+      type: object
+      required:
+        - id
+        - title
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+    Reservation:
+      type: object
+      required:
+        - id
+        - meetingType
+        - start
+        - end
+        - guest
+      properties:
+        id:
+          type: string
+        meetingType:
+          $ref: '#/components/schemas/MeetingTypeSummary'
+        start:
+          type: string
+        end:
+          type: string
+        guest:
+          $ref: '#/components/schemas/GuestDetails'
     Slot:
       type: object
       required:

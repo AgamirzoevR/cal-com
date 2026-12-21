@@ -1,15 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { client } from '@/api/client'
 import {
+  createReservation,
   getMeetingType,
   getMeetingTypeSlots,
   type BookingWindow,
   type MeetingType,
+  type Reservation,
+  type Slot,
   type SlotsResponse,
   type WorkingHours,
 } from '@/api/generated'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
 
 type PageState =
   | { status: 'loading' }
@@ -17,11 +21,32 @@ type PageState =
   | { status: 'error' }
   | { status: 'loaded'; meetingType: MeetingType; slots: SlotsResponse }
 
+type GuestField = 'name' | 'email' | 'comment'
+type GuestValues = Record<GuestField, string>
+type GuestFieldErrors = Partial<Record<GuestField, string>>
+
+const emptyGuestValues: GuestValues = {
+  name: '',
+  email: '',
+  comment: '',
+}
+
+const guestFieldByServerField = new Map<string, GuestField>([
+  ['guest.name', 'name'],
+  ['guest.email', 'email'],
+  ['guest.comment', 'comment'],
+])
+
+const createReservationErrorMessage =
+  'Не удалось создать запись. Попробуйте ещё раз позже.'
+
 const linkClassName =
   'text-sm font-medium text-primary underline underline-offset-4 hover:text-primary/80'
 const dayButtonClassName =
   'h-auto min-h-14 flex-col gap-0.5 px-2 py-2 text-center text-xs leading-tight whitespace-normal sm:text-sm'
 const slotButtonClassName = 'w-full'
+const inputClassName =
+  'w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40'
 
 const weekdayOrder = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 const weekdayShortLabels: Record<string, string> = {
@@ -135,12 +160,59 @@ function formatSlotTime(instant: string, timeZone: string): string {
   return `${hour}:${minute}`
 }
 
+function formatReservationInterval(
+  start: string,
+  end: string,
+  timeZone: string,
+): string {
+  const parts = new Intl.DateTimeFormat('ru-RU', {
+    timeZone,
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+  }).formatToParts(new Date(start))
+  const partValue = (type: string) =>
+    parts.find((part) => part.type === type)?.value ?? ''
+  const year = Number(partValue('year'))
+  const month = Number(partValue('month'))
+  const day = Number(partValue('day'))
+  const monthName = monthGenitiveNames[month - 1] ?? ''
+  return `${day} ${monthName} ${year}, ${formatSlotTime(start, timeZone)}\u2013${formatSlotTime(end, timeZone)} (${timeZone})`
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function isMeetingTypeNotFound(error: unknown, status: number | undefined): boolean {
   return status === 404 && isRecord(error) && error.code === 'MEETING_TYPE_NOT_FOUND'
+}
+
+function extractGuestFieldErrors(error: unknown): GuestFieldErrors | null {
+  if (!isRecord(error) || !Array.isArray(error.fieldErrors)) {
+    return null
+  }
+
+  const fieldErrors: GuestFieldErrors = {}
+  let hasFieldError = false
+
+  for (const item of error.fieldErrors) {
+    if (
+      !isRecord(item) ||
+      typeof item.field !== 'string' ||
+      typeof item.message !== 'string'
+    ) {
+      continue
+    }
+    const field = guestFieldByServerField.get(item.field)
+    if (field === undefined) {
+      continue
+    }
+    fieldErrors[field] = item.message
+    hasFieldError = true
+  }
+
+  return hasFieldError ? fieldErrors : null
 }
 
 function MeetingTypePage() {
@@ -151,6 +223,14 @@ function MeetingTypePage() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [selectedSlotStart, setSelectedSlotStart] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const [guestValues, setGuestValues] = useState<GuestValues>(emptyGuestValues)
+  const [fieldErrors, setFieldErrors] = useState<GuestFieldErrors>({})
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [confirmedReservation, setConfirmedReservation] = useState<Reservation | null>(
+    null,
+  )
+  const isSubmittingRef = useRef(false)
 
   useEffect(() => {
     if (id === undefined) {
@@ -217,6 +297,8 @@ function MeetingTypePage() {
   function handleRetry() {
     setSelectedDate(null)
     setSelectedSlotStart(null)
+    setFieldErrors({})
+    setSubmitError(null)
     setState({ status: 'loading' })
     setAttempt((value) => value + 1)
   }
@@ -224,10 +306,78 @@ function MeetingTypePage() {
   function handleSelectDay(date: string) {
     setSelectedDate(date)
     setSelectedSlotStart(null)
+    setFieldErrors({})
+    setSubmitError(null)
   }
 
   function handleSelectSlot(start: string) {
     setSelectedSlotStart(start)
+    setFieldErrors({})
+    setSubmitError(null)
+  }
+
+  function handleGuestFieldChange(field: GuestField, value: string) {
+    setGuestValues((current) => ({ ...current, [field]: value }))
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (
+      isSubmittingRef.current ||
+      state.status !== 'loaded' ||
+      selectedSlotStart === null
+    ) {
+      return
+    }
+
+    isSubmittingRef.current = true
+    setIsSubmitting(true)
+    setFieldErrors({})
+    setSubmitError(null)
+
+    const { meetingType } = state
+
+    try {
+      const result = await createReservation({
+        client,
+        body: {
+          meetingTypeId: meetingType.id,
+          start: selectedSlotStart,
+          guest: {
+            name: guestValues.name,
+            email: guestValues.email,
+            comment: guestValues.comment,
+          },
+        },
+      })
+
+      if (result.data !== undefined) {
+        setConfirmedReservation(result.data)
+        return
+      }
+
+      const status = result.response?.status
+      const error: unknown = result.error
+
+      if (status === 400 && isRecord(error)) {
+        const nextFieldErrors = extractGuestFieldErrors(error)
+        if (nextFieldErrors !== null) {
+          setFieldErrors(nextFieldErrors)
+          return
+        }
+        if (typeof error.message === 'string' && error.message.length > 0) {
+          setSubmitError(error.message)
+          return
+        }
+      }
+
+      setSubmitError(createReservationErrorMessage)
+    } catch {
+      setSubmitError(createReservationErrorMessage)
+    } finally {
+      isSubmittingRef.current = false
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -265,16 +415,28 @@ function MeetingTypePage() {
           </div>
         )}
 
-        {state.status === 'loaded' && (
-          <MeetingTypeCalendar
-            meetingType={state.meetingType}
-            slots={state.slots}
-            selectedDate={selectedDate}
-            selectedSlotStart={selectedSlotStart}
-            onSelectDay={handleSelectDay}
-            onSelectSlot={handleSelectSlot}
-          />
-        )}
+        {state.status === 'loaded' &&
+          (confirmedReservation !== null ? (
+            <ReservationConfirmation
+              reservation={confirmedReservation}
+              timeZone={state.slots.timeZone}
+            />
+          ) : (
+            <MeetingTypeCalendar
+              meetingType={state.meetingType}
+              slots={state.slots}
+              selectedDate={selectedDate}
+              selectedSlotStart={selectedSlotStart}
+              onSelectDay={handleSelectDay}
+              onSelectSlot={handleSelectSlot}
+              guestValues={guestValues}
+              fieldErrors={fieldErrors}
+              submitError={submitError}
+              isSubmitting={isSubmitting}
+              onGuestFieldChange={handleGuestFieldChange}
+              onSubmit={handleSubmit}
+            />
+          ))}
       </div>
     </>
   )
@@ -287,6 +449,12 @@ interface MeetingTypeCalendarProps {
   selectedSlotStart: string | null
   onSelectDay: (date: string) => void
   onSelectSlot: (start: string) => void
+  guestValues: GuestValues
+  fieldErrors: GuestFieldErrors
+  submitError: string | null
+  isSubmitting: boolean
+  onGuestFieldChange: (field: GuestField, value: string) => void
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void
 }
 
 function MeetingTypeCalendar({
@@ -296,9 +464,18 @@ function MeetingTypeCalendar({
   selectedSlotStart,
   onSelectDay,
   onSelectSlot,
+  guestValues,
+  fieldErrors,
+  submitError,
+  isSubmitting,
+  onGuestFieldChange,
+  onSubmit,
 }: MeetingTypeCalendarProps) {
   const hasAnySlots = slots.days.some((day) => day.slots.length > 0)
   const selectedDay = slots.days.find((day) => day.date === selectedDate)
+  const selectedSlot = selectedDay?.slots.find(
+    (slot) => slot.start === selectedSlotStart,
+  )
 
   return (
     <div className="flex flex-col gap-8">
@@ -387,9 +564,190 @@ function MeetingTypeCalendar({
                 })}
               </div>
             )}
+
+            {selectedSlot && (
+              <ReservationForm
+                slot={selectedSlot}
+                timeZone={slots.timeZone}
+                values={guestValues}
+                fieldErrors={fieldErrors}
+                generalError={submitError}
+                isSubmitting={isSubmitting}
+                onFieldChange={onGuestFieldChange}
+                onSubmit={onSubmit}
+              />
+            )}
           </>
         )}
       </section>
+    </div>
+  )
+}
+
+interface ReservationFormProps {
+  slot: Slot
+  timeZone: string
+  values: GuestValues
+  fieldErrors: GuestFieldErrors
+  generalError: string | null
+  isSubmitting: boolean
+  onFieldChange: (field: GuestField, value: string) => void
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void
+}
+
+function ReservationForm({
+  slot,
+  timeZone,
+  values,
+  fieldErrors,
+  generalError,
+  isSubmitting,
+  onFieldChange,
+  onSubmit,
+}: ReservationFormProps) {
+  return (
+    <Card>
+      <CardHeader>
+        <h3 className="font-heading text-base leading-snug font-medium">Данные Гостя</h3>
+        <p className="text-sm text-muted-foreground">
+          Выбрано: {formatReservationInterval(slot.start, slot.end, timeZone)}
+        </p>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="reservation-guest-name" className="text-sm font-medium">
+              Имя
+            </label>
+            <input
+              id="reservation-guest-name"
+              name="name"
+              type="text"
+              autoComplete="name"
+              className={inputClassName}
+              value={values.name}
+              onChange={(event) => onFieldChange('name', event.target.value)}
+              aria-invalid={fieldErrors.name ? true : undefined}
+              aria-describedby={
+                fieldErrors.name ? 'reservation-guest-name-error' : undefined
+              }
+            />
+            {fieldErrors.name && (
+              <p id="reservation-guest-name-error" className="text-sm text-destructive">
+                {fieldErrors.name}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="reservation-guest-email" className="text-sm font-medium">
+              Email
+            </label>
+            <input
+              id="reservation-guest-email"
+              name="email"
+              type="text"
+              inputMode="email"
+              autoComplete="email"
+              className={inputClassName}
+              value={values.email}
+              onChange={(event) => onFieldChange('email', event.target.value)}
+              aria-invalid={fieldErrors.email ? true : undefined}
+              aria-describedby={
+                fieldErrors.email ? 'reservation-guest-email-error' : undefined
+              }
+            />
+            {fieldErrors.email && (
+              <p
+                id="reservation-guest-email-error"
+                className="text-sm text-destructive"
+              >
+                {fieldErrors.email}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="reservation-guest-comment"
+              className="text-sm font-medium"
+            >
+              Комментарий
+            </label>
+            <textarea
+              id="reservation-guest-comment"
+              name="comment"
+              rows={4}
+              className={inputClassName}
+              value={values.comment}
+              onChange={(event) => onFieldChange('comment', event.target.value)}
+              aria-invalid={fieldErrors.comment ? true : undefined}
+              aria-describedby={
+                fieldErrors.comment ? 'reservation-guest-comment-error' : undefined
+              }
+            />
+            {fieldErrors.comment && (
+              <p
+                id="reservation-guest-comment-error"
+                className="text-sm text-destructive"
+              >
+                {fieldErrors.comment}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" disabled={isSubmitting}>
+              Записаться
+            </Button>
+            {generalError && (
+              <p role="alert" className="text-sm text-destructive">
+                {generalError}
+              </p>
+            )}
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  )
+}
+
+interface ReservationConfirmationProps {
+  reservation: Reservation
+  timeZone: string
+}
+
+function ReservationConfirmation({
+  reservation,
+  timeZone,
+}: ReservationConfirmationProps) {
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3">
+        <h2 className="text-2xl font-semibold tracking-tight">Вы записаны</h2>
+        <p className="text-lg font-medium">{reservation.meetingType.title}</p>
+        <p className="text-sm text-muted-foreground">
+          {formatReservationInterval(reservation.start, reservation.end, timeZone)}
+        </p>
+      </div>
+
+      <section className="flex flex-col gap-2">
+        <h3 className="font-heading text-base leading-snug font-medium">Данные Гостя</h3>
+        <p>{reservation.guest.name}</p>
+        <p>{reservation.guest.email}</p>
+        {reservation.guest.comment !== '' && (
+          <p className="whitespace-pre-line">{reservation.guest.comment}</p>
+        )}
+      </section>
+
+      <nav aria-label="Действия после записи" className="flex flex-wrap gap-4">
+        <Link to="/book" className={linkClassName}>
+          Записаться ещё раз
+        </Link>
+        <Link to="/" className={linkClassName}>
+          На главную
+        </Link>
+      </nav>
     </div>
   )
 }

@@ -16,9 +16,24 @@ export function invalidRequestError(): ErrorResponse {
   }
 }
 
+export function fieldValidationError(fieldErrors: FieldError[]): ErrorResponse {
+  return {
+    code: 'VALIDATION_ERROR',
+    message: 'Проверьте заполнение полей',
+    fieldErrors,
+  }
+}
+
 export function meetingTypeNotFoundError(): ErrorResponse {
   return {
     code: 'MEETING_TYPE_NOT_FOUND',
     message: 'Тип встречи не найден',
+  }
+}
+
+export function slotNotAvailableError(): ErrorResponse {
+  return {
+    code: 'SLOT_NOT_AVAILABLE',
+    message: 'Это время недоступно для записи. Выберите другое время.',
   }
 }
