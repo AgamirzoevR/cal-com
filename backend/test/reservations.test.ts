@@ -234,10 +234,14 @@ describe('POST /api/reservations', () => {
         },
       },
       {
-        request: bodyWithGuest({
-          name: '  Ян  ',
-          email: '  Yan@Example.COM  ',
-          comment: '  Строка 1\n\nСтрока 3  ',
+        request: validReservationBody({
+          start: '2026-12-21T07:00:00Z',
+          guest: {
+            ...defaultGuest,
+            name: '  Ян  ',
+            email: '  Yan@Example.COM  ',
+            comment: '  Строка 1\n\nСтрока 3  ',
+          },
         }),
         expectedGuest: {
           name: 'Ян',
@@ -855,7 +859,7 @@ describe('POST /api/reservations', () => {
       document.components as { schemas?: Record<string, Record<string, unknown>> }
     ).schemas
 
-    expect(Object.keys(post.responses ?? {}).sort()).toEqual(['201', '400', '404'])
+    expect(Object.keys(post.responses ?? {}).sort()).toEqual(['201', '400', '404', '409'])
     expect(document.components).toMatchObject({
       schemas: {
         CreateReservationRequest: expect.objectContaining({ type: 'object' }),

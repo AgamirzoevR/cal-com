@@ -219,6 +219,10 @@ export type CreateReservationErrors = {
      * The server cannot find the requested resource.
      */
     404: ErrorResponse;
+    /**
+     * The request conflicts with the current state of the server.
+     */
+    409: ErrorResponse;
 };
 
 export type CreateReservationError = CreateReservationErrors[keyof CreateReservationErrors];

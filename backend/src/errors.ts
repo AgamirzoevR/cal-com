@@ -37,3 +37,10 @@ export function slotNotAvailableError(): ErrorResponse {
     message: 'Это время недоступно для записи. Выберите другое время.',
   }
 }
+
+export function reservationConflictError(): ErrorResponse {
+  return {
+    code: 'RESERVATION_CONFLICT',
+    message: 'Это время уже занято. Выберите другое время.',
+  }
+}

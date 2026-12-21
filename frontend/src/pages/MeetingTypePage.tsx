@@ -39,6 +39,8 @@ const guestFieldByServerField = new Map<string, GuestField>([
 
 const createReservationErrorMessage =
   'Не удалось создать запись. Попробуйте ещё раз позже.'
+const reservationConflictMessage =
+  'Это время уже занято. Выберите другое время.'
 
 const linkClassName =
   'text-sm font-medium text-primary underline underline-offset-4 hover:text-primary/80'
@@ -222,6 +224,7 @@ function MeetingTypePage() {
   )
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [selectedSlotStart, setSelectedSlotStart] = useState<string | null>(null)
+  const [showForm, setShowForm] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [guestValues, setGuestValues] = useState<GuestValues>(emptyGuestValues)
   const [fieldErrors, setFieldErrors] = useState<GuestFieldErrors>({})
@@ -275,6 +278,7 @@ function MeetingTypePage() {
         )
         setSelectedDate(firstAvailableDay?.date ?? null)
         setSelectedSlotStart(null)
+        setShowForm(false)
         setState({
           status: 'loaded',
           meetingType: meetingTypeResult.data,
@@ -297,6 +301,7 @@ function MeetingTypePage() {
   function handleRetry() {
     setSelectedDate(null)
     setSelectedSlotStart(null)
+    setShowForm(false)
     setFieldErrors({})
     setSubmitError(null)
     setState({ status: 'loading' })
@@ -306,12 +311,14 @@ function MeetingTypePage() {
   function handleSelectDay(date: string) {
     setSelectedDate(date)
     setSelectedSlotStart(null)
+    setShowForm(false)
     setFieldErrors({})
     setSubmitError(null)
   }
 
   function handleSelectSlot(start: string) {
     setSelectedSlotStart(start)
+    setShowForm(true)
     setFieldErrors({})
     setSubmitError(null)
   }
@@ -371,6 +378,36 @@ function MeetingTypePage() {
         }
       }
 
+      if (
+        status === 409 &&
+        isRecord(error) &&
+        error.code === 'RESERVATION_CONFLICT'
+      ) {
+        setSelectedSlotStart(null)
+        setFieldErrors({})
+        setSubmitError(
+          typeof error.message === 'string' && error.message.length > 0
+            ? error.message
+            : reservationConflictMessage,
+        )
+        try {
+          const slotsResult = await getMeetingTypeSlots({
+            client,
+            path: { id: meetingType.id },
+          })
+          if (slotsResult.data !== undefined) {
+            setState((current) =>
+              current.status === 'loaded'
+                ? { ...current, slots: slotsResult.data }
+                : current,
+            )
+          }
+        } catch {
+          // Keep the conflict message and the entered guest data if refresh fails.
+        }
+        return
+      }
+
       setSubmitError(createReservationErrorMessage)
     } catch {
       setSubmitError(createReservationErrorMessage)
@@ -427,6 +464,7 @@ function MeetingTypePage() {
               slots={state.slots}
               selectedDate={selectedDate}
               selectedSlotStart={selectedSlotStart}
+              showForm={showForm}
               onSelectDay={handleSelectDay}
               onSelectSlot={handleSelectSlot}
               guestValues={guestValues}
@@ -447,6 +485,7 @@ interface MeetingTypeCalendarProps {
   slots: SlotsResponse
   selectedDate: string | null
   selectedSlotStart: string | null
+  showForm: boolean
   onSelectDay: (date: string) => void
   onSelectSlot: (start: string) => void
   guestValues: GuestValues
@@ -462,6 +501,7 @@ function MeetingTypeCalendar({
   slots,
   selectedDate,
   selectedSlotStart,
+  showForm,
   onSelectDay,
   onSelectSlot,
   guestValues,
@@ -565,19 +605,25 @@ function MeetingTypeCalendar({
               </div>
             )}
 
-            {selectedSlot && (
-              <ReservationForm
-                slot={selectedSlot}
-                timeZone={slots.timeZone}
-                values={guestValues}
-                fieldErrors={fieldErrors}
-                generalError={submitError}
-                isSubmitting={isSubmitting}
-                onFieldChange={onGuestFieldChange}
-                onSubmit={onSubmit}
-              />
+            {selectedDay && selectedDay.slots.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                В этот день свободных слотов нет.
+              </p>
             )}
           </>
+        )}
+
+        {showForm && (
+          <ReservationForm
+            slot={selectedSlot}
+            timeZone={slots.timeZone}
+            values={guestValues}
+            fieldErrors={fieldErrors}
+            generalError={submitError}
+            isSubmitting={isSubmitting}
+            onFieldChange={onGuestFieldChange}
+            onSubmit={onSubmit}
+          />
         )}
       </section>
     </div>
@@ -585,7 +631,7 @@ function MeetingTypeCalendar({
 }
 
 interface ReservationFormProps {
-  slot: Slot
+  slot: Slot | undefined
   timeZone: string
   values: GuestValues
   fieldErrors: GuestFieldErrors
@@ -609,9 +655,11 @@ function ReservationForm({
     <Card>
       <CardHeader>
         <h3 className="font-heading text-base leading-snug font-medium">Данные Гостя</h3>
-        <p className="text-sm text-muted-foreground">
-          Выбрано: {formatReservationInterval(slot.start, slot.end, timeZone)}
-        </p>
+        {slot && (
+          <p className="text-sm text-muted-foreground">
+            Выбрано: {formatReservationInterval(slot.start, slot.end, timeZone)}
+          </p>
+        )}
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">

@@ -4,10 +4,11 @@ import {
   fieldValidationError,
   invalidRequestError,
   meetingTypeNotFoundError,
+  reservationConflictError,
   slotNotAvailableError,
   type FieldError,
 } from './errors.js'
-import { isSlotAvailable } from './slots.js'
+import { intervalsOverlap, isSlotAvailable } from './slots.js'
 import type { Reservation } from './store.js'
 import {
   formatCanonicalInstant,
@@ -204,6 +205,17 @@ export function registerReservationRoutes(app: FastifyInstance): void {
     }
 
     const end = new Date(input.start.getTime() + meetingType.durationMinutes * MINUTE_MS)
+    const interval = { start: input.start, end }
+    if (
+      app.store.reservations.some((reservation) =>
+        intervalsOverlap(interval, reservation),
+      )
+    ) {
+      return reply.code(409).send(reservationConflictError())
+    }
+
+    // The overlap check and insertion run synchronously without an await between
+    // them, so concurrent requests cannot interleave in this single process.
     const reservation = {
       id: randomUUID(),
       meetingType: { id: meetingType.id, title: meetingType.title },
