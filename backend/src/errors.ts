@@ -15,3 +15,10 @@ export function invalidRequestError(): ErrorResponse {
     message: 'Некорректный запрос',
   }
 }
+
+export function meetingTypeNotFoundError(): ErrorResponse {
+  return {
+    code: 'MEETING_TYPE_NOT_FOUND',
+    message: 'Тип встречи не найден',
+  }
+}

@@ -1,5 +1,10 @@
 import type { FastifyInstance } from 'fastify'
-import { invalidRequestError, type FieldError } from './errors.js'
+import {
+  invalidRequestError,
+  meetingTypeNotFoundError,
+  type FieldError,
+} from './errors.js'
+import { buildSlotsResponse } from './slots.js'
 import type { MeetingType } from './store.js'
 
 const fieldMessages = {
@@ -93,6 +98,33 @@ export function validateCreateMeetingType(body: Record<string, unknown>): Valida
 
 export function registerMeetingTypeRoutes(app: FastifyInstance): void {
   app.get('/api/meeting-types', async () => [...app.store.meetingTypes.values()])
+
+  app.get<{ Params: { id: string } }>(
+    '/api/meeting-types/:id',
+    async (request, reply) => {
+      const meetingType = app.store.meetingTypes.get(request.params.id)
+      if (meetingType === undefined) {
+        return reply.code(404).send(meetingTypeNotFoundError())
+      }
+      return meetingType
+    },
+  )
+
+  app.get<{ Params: { id: string } }>(
+    '/api/meeting-types/:id/slots',
+    async (request, reply) => {
+      const meetingType = app.store.meetingTypes.get(request.params.id)
+      if (meetingType === undefined) {
+        return reply.code(404).send(meetingTypeNotFoundError())
+      }
+
+      return buildSlotsResponse({
+        now: app.now(),
+        durationMinutes: meetingType.durationMinutes,
+        reservations: app.store.reservations,
+      })
+    },
+  )
 
   app.post('/api/meeting-types', async (request, reply) => {
     const body: unknown = request.body

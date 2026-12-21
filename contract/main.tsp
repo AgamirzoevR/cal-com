@@ -32,6 +32,34 @@ model ErrorResponse {
   fieldErrors?: FieldError[];
 }
 
+model Slot {
+  start: string;
+  end: string;
+}
+
+model WorkingHours {
+  weekdays: string[];
+  startTime: string;
+  endTime: string;
+}
+
+model BookingWindow {
+  startDate: string;
+  endDate: string;
+}
+
+model DaySlots {
+  date: string;
+  slots: Slot[];
+}
+
+model SlotsResponse {
+  timeZone: string;
+  workingHours: WorkingHours;
+  bookingWindow: BookingWindow;
+  days: DaySlots[];
+}
+
 @route("/api/meeting-types")
 @get
 op listMeetingTypes(): {
@@ -53,3 +81,27 @@ op createMeetingType(
     @statusCode statusCode: 409;
     @body body: ErrorResponse;
   };
+
+@route("/api/meeting-types/{id}")
+@get
+op getMeetingType(
+  @path id: string,
+): {
+  @statusCode statusCode: 200;
+  @body body: MeetingType;
+} | {
+  @statusCode statusCode: 404;
+  @body body: ErrorResponse;
+};
+
+@route("/api/meeting-types/{id}/slots")
+@get
+op getMeetingTypeSlots(
+  @path id: string,
+): {
+  @statusCode statusCode: 200;
+  @body body: SlotsResponse;
+} | {
+  @statusCode statusCode: 404;
+  @body body: ErrorResponse;
+};

@@ -4,11 +4,21 @@ export type ClientOptions = {
     baseUrl: 'http://127.0.0.1:3100' | (string & {});
 };
 
+export type BookingWindow = {
+    startDate: string;
+    endDate: string;
+};
+
 export type CreateMeetingTypeRequest = {
     id: string;
     title: string;
     description?: string;
     durationMinutes: number;
+};
+
+export type DaySlots = {
+    date: string;
+    slots: Array<Slot>;
 };
 
 export type ErrorResponse = {
@@ -27,6 +37,24 @@ export type MeetingType = {
     title: string;
     description: string;
     durationMinutes: number;
+};
+
+export type Slot = {
+    start: string;
+    end: string;
+};
+
+export type SlotsResponse = {
+    timeZone: string;
+    workingHours: WorkingHours;
+    bookingWindow: BookingWindow;
+    days: Array<DaySlots>;
+};
+
+export type WorkingHours = {
+    weekdays: Array<string>;
+    startTime: string;
+    endTime: string;
 };
 
 export type ListMeetingTypesData = {
@@ -73,3 +101,57 @@ export type CreateMeetingTypeResponses = {
 };
 
 export type CreateMeetingTypeResponse = CreateMeetingTypeResponses[keyof CreateMeetingTypeResponses];
+
+export type GetMeetingTypeData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/meeting-types/{id}';
+};
+
+export type GetMeetingTypeErrors = {
+    /**
+     * The server cannot find the requested resource.
+     */
+    404: ErrorResponse;
+};
+
+export type GetMeetingTypeError = GetMeetingTypeErrors[keyof GetMeetingTypeErrors];
+
+export type GetMeetingTypeResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: MeetingType;
+};
+
+export type GetMeetingTypeResponse = GetMeetingTypeResponses[keyof GetMeetingTypeResponses];
+
+export type GetMeetingTypeSlotsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/meeting-types/{id}/slots';
+};
+
+export type GetMeetingTypeSlotsErrors = {
+    /**
+     * The server cannot find the requested resource.
+     */
+    404: ErrorResponse;
+};
+
+export type GetMeetingTypeSlotsError = GetMeetingTypeSlotsErrors[keyof GetMeetingTypeSlotsErrors];
+
+export type GetMeetingTypeSlotsResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: SlotsResponse;
+};
+
+export type GetMeetingTypeSlotsResponse = GetMeetingTypeSlotsResponses[keyof GetMeetingTypeSlotsResponses];
