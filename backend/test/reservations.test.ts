@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createMeetingType } from './helpers/fixtures.js'
 import { startTestApp, type TestApp } from './helpers/http.js'
 import { expectOpenApiResponse, loadProjectOpenApiDocument } from './helpers/openapi.js'
 
@@ -48,30 +49,6 @@ function validReservationBody(overrides: Record<string, unknown> = {}) {
 
 function bodyWithGuest(guestOverrides: Record<string, unknown>) {
   return validReservationBody({ guest: { ...defaultGuest, ...guestOverrides } })
-}
-
-async function createMeetingType(
-  api: TestApp,
-  overrides: Partial<{
-    id: string
-    title: string
-    description: string
-    durationMinutes: number
-  }> = {},
-) {
-  const body = {
-    id: 'consultation-60',
-    title: 'Консультация',
-    description: 'Разбор задачи',
-    durationMinutes: 60,
-    ...overrides,
-  }
-  const response = await api.request('/api/meeting-types', {
-    method: 'POST',
-    json: body,
-  })
-  expect(response.status).toBe(201)
-  return body
 }
 
 function expectValidationFieldsResponse(

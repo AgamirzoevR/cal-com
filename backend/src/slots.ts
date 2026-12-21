@@ -1,5 +1,6 @@
 import {
   BOOKING_WINDOW_DAYS,
+  MINUTE_MS,
   TIME_ZONE,
   addDays,
   formatCanonicalInstant,
@@ -44,7 +45,6 @@ export interface BuildSlotsResponseInput {
   reservations: ReadonlyArray<TimeInterval>
 }
 
-const MINUTE_MS = 60_000
 const WORK_START_MINUTES = 9 * 60
 const WORK_END_MINUTES = 18 * 60
 const WORKING_DAYS_OF_WEEK = new Set([1, 2, 3, 4, 5])

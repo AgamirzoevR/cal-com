@@ -11,9 +11,11 @@ import {
 import { intervalsOverlap, isSlotAvailable } from './slots.js'
 import type { Reservation } from './store.js'
 import {
+  MINUTE_MS,
   formatCanonicalInstant,
   parseCanonicalUtcInstant,
 } from './time.js'
+import { isRecord } from './validation.js'
 
 const fieldMessages = {
   meetingTypeId: 'Укажите id типа встречи',
@@ -22,8 +24,6 @@ const fieldMessages = {
   'guest.email': 'Укажите email в формате name@example.com',
   'guest.comment': 'Комментарий должен быть строкой не длиннее 500 символов',
 } as const
-
-const MINUTE_MS = 60_000
 
 interface ValidatedGuest {
   name: string
@@ -40,10 +40,6 @@ export interface ValidatedReservationInput {
 export type ReservationValidationResult =
   | { ok: true; reservation: ValidatedReservationInput }
   | { ok: false; fieldErrors: FieldError[] }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function isValidEmail(email: string): boolean {
   if (email.length === 0 || email.length > 254 || /\s/.test(email)) {

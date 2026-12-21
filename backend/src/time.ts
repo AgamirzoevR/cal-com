@@ -1,8 +1,7 @@
 export const TIME_ZONE = 'Europe/Moscow'
 export const BOOKING_WINDOW_DAYS = 14
 export const MOSCOW_UTC_OFFSET_MINUTES = 3 * 60
-
-const MINUTE_MS = 60_000
+export const MINUTE_MS = 60_000
 
 export interface LocalDate {
   year: number

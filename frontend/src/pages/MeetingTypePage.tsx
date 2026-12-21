@@ -8,22 +8,26 @@ import {
   type BookingWindow,
   type MeetingType,
   type Reservation,
-  type Slot,
   type SlotsResponse,
   type WorkingHours,
 } from '@/api/generated'
+import {
+  ReservationForm,
+  type GuestField,
+  type GuestFieldErrors,
+  type GuestValues,
+} from '@/components/ReservationForm'
+import { ReservationConfirmation } from '@/components/ReservationConfirmation'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { formatTimeInZone, monthGenitiveNames } from '@/lib/datetime'
+import { extractFieldErrors, isRecord, readErrorMessage } from '@/lib/guards'
+import { linkClassName } from '@/lib/styles'
 
 type PageState =
   | { status: 'loading' }
   | { status: 'not-found' }
   | { status: 'error' }
   | { status: 'loaded'; meetingType: MeetingType; slots: SlotsResponse }
-
-type GuestField = 'name' | 'email' | 'comment'
-type GuestValues = Record<GuestField, string>
-type GuestFieldErrors = Partial<Record<GuestField, string>>
 
 const emptyGuestValues: GuestValues = {
   name: '',
@@ -39,16 +43,10 @@ const guestFieldByServerField = new Map<string, GuestField>([
 
 const createReservationErrorMessage =
   'Не удалось создать запись. Попробуйте ещё раз позже.'
-const reservationConflictMessage =
-  'Это время уже занято. Выберите другое время.'
 
-const linkClassName =
-  'text-sm font-medium text-primary underline underline-offset-4 hover:text-primary/80'
 const dayButtonClassName =
   'h-auto min-h-14 flex-col gap-0.5 px-2 py-2 text-center text-xs leading-tight whitespace-normal sm:text-sm'
 const slotButtonClassName = 'w-full'
-const inputClassName =
-  'w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40'
 
 const weekdayOrder = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 const weekdayShortLabels: Record<string, string> = {
@@ -74,20 +72,6 @@ const monthShortNames = [
   'окт',
   'нояб',
   'дек',
-]
-const monthGenitiveNames = [
-  'января',
-  'февраля',
-  'марта',
-  'апреля',
-  'мая',
-  'июня',
-  'июля',
-  'августа',
-  'сентября',
-  'октября',
-  'ноября',
-  'декабря',
 ]
 
 interface DateParts {
@@ -150,71 +134,8 @@ function formatBookingWindow(bookingWindow: BookingWindow): string {
   return `Окно записи: ${formatBookingWindowDate(bookingWindow.startDate)} \u2014 ${formatBookingWindowDate(bookingWindow.endDate)}`
 }
 
-function formatSlotTime(instant: string, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('ru-RU', {
-    timeZone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date(instant))
-  const hour = parts.find((part) => part.type === 'hour')?.value ?? ''
-  const minute = parts.find((part) => part.type === 'minute')?.value ?? ''
-  return `${hour}:${minute}`
-}
-
-function formatReservationInterval(
-  start: string,
-  end: string,
-  timeZone: string,
-): string {
-  const parts = new Intl.DateTimeFormat('ru-RU', {
-    timeZone,
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-  }).formatToParts(new Date(start))
-  const partValue = (type: string) =>
-    parts.find((part) => part.type === type)?.value ?? ''
-  const year = Number(partValue('year'))
-  const month = Number(partValue('month'))
-  const day = Number(partValue('day'))
-  const monthName = monthGenitiveNames[month - 1] ?? ''
-  return `${day} ${monthName} ${year}, ${formatSlotTime(start, timeZone)}\u2013${formatSlotTime(end, timeZone)} (${timeZone})`
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 function isMeetingTypeNotFound(error: unknown, status: number | undefined): boolean {
   return status === 404 && isRecord(error) && error.code === 'MEETING_TYPE_NOT_FOUND'
-}
-
-function extractGuestFieldErrors(error: unknown): GuestFieldErrors | null {
-  if (!isRecord(error) || !Array.isArray(error.fieldErrors)) {
-    return null
-  }
-
-  const fieldErrors: GuestFieldErrors = {}
-  let hasFieldError = false
-
-  for (const item of error.fieldErrors) {
-    if (
-      !isRecord(item) ||
-      typeof item.field !== 'string' ||
-      typeof item.message !== 'string'
-    ) {
-      continue
-    }
-    const field = guestFieldByServerField.get(item.field)
-    if (field === undefined) {
-      continue
-    }
-    fieldErrors[field] = item.message
-    hasFieldError = true
-  }
-
-  return hasFieldError ? fieldErrors : null
 }
 
 function MeetingTypePage() {
@@ -366,14 +287,15 @@ function MeetingTypePage() {
       const status = result.response?.status
       const error: unknown = result.error
 
-      if (status === 400 && isRecord(error)) {
-        const nextFieldErrors = extractGuestFieldErrors(error)
+      if (status === 400) {
+        const nextFieldErrors = extractFieldErrors(error, guestFieldByServerField)
         if (nextFieldErrors !== null) {
           setFieldErrors(nextFieldErrors)
           return
         }
-        if (typeof error.message === 'string' && error.message.length > 0) {
-          setSubmitError(error.message)
+        const message = readErrorMessage(error)
+        if (message !== null) {
+          setSubmitError(message)
           return
         }
       }
@@ -385,11 +307,7 @@ function MeetingTypePage() {
       ) {
         setSelectedSlotStart(null)
         setFieldErrors({})
-        setSubmitError(
-          typeof error.message === 'string' && error.message.length > 0
-            ? error.message
-            : reservationConflictMessage,
-        )
+        setSubmitError(readErrorMessage(error) ?? createReservationErrorMessage)
         try {
           const slotsResult = await getMeetingTypeSlots({
             client,
@@ -598,7 +516,7 @@ function MeetingTypeCalendar({
                       onClick={() => onSelectSlot(slot.start)}
                       className={slotButtonClassName}
                     >
-                      {formatSlotTime(slot.start, slots.timeZone)}
+                      {formatTimeInZone(slot.start, slots.timeZone)}
                     </Button>
                   )
                 })}
@@ -626,176 +544,6 @@ function MeetingTypeCalendar({
           />
         )}
       </section>
-    </div>
-  )
-}
-
-interface ReservationFormProps {
-  slot: Slot | undefined
-  timeZone: string
-  values: GuestValues
-  fieldErrors: GuestFieldErrors
-  generalError: string | null
-  isSubmitting: boolean
-  onFieldChange: (field: GuestField, value: string) => void
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void
-}
-
-function ReservationForm({
-  slot,
-  timeZone,
-  values,
-  fieldErrors,
-  generalError,
-  isSubmitting,
-  onFieldChange,
-  onSubmit,
-}: ReservationFormProps) {
-  return (
-    <Card>
-      <CardHeader>
-        <h3 className="font-heading text-base leading-snug font-medium">Данные Гостя</h3>
-        {slot && (
-          <p className="text-sm text-muted-foreground">
-            Выбрано: {formatReservationInterval(slot.start, slot.end, timeZone)}
-          </p>
-        )}
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="reservation-guest-name" className="text-sm font-medium">
-              Имя
-            </label>
-            <input
-              id="reservation-guest-name"
-              name="name"
-              type="text"
-              autoComplete="name"
-              className={inputClassName}
-              value={values.name}
-              onChange={(event) => onFieldChange('name', event.target.value)}
-              aria-invalid={fieldErrors.name ? true : undefined}
-              aria-describedby={
-                fieldErrors.name ? 'reservation-guest-name-error' : undefined
-              }
-            />
-            {fieldErrors.name && (
-              <p id="reservation-guest-name-error" className="text-sm text-destructive">
-                {fieldErrors.name}
-              </p>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="reservation-guest-email" className="text-sm font-medium">
-              Email
-            </label>
-            <input
-              id="reservation-guest-email"
-              name="email"
-              type="text"
-              inputMode="email"
-              autoComplete="email"
-              className={inputClassName}
-              value={values.email}
-              onChange={(event) => onFieldChange('email', event.target.value)}
-              aria-invalid={fieldErrors.email ? true : undefined}
-              aria-describedby={
-                fieldErrors.email ? 'reservation-guest-email-error' : undefined
-              }
-            />
-            {fieldErrors.email && (
-              <p
-                id="reservation-guest-email-error"
-                className="text-sm text-destructive"
-              >
-                {fieldErrors.email}
-              </p>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="reservation-guest-comment"
-              className="text-sm font-medium"
-            >
-              Комментарий
-            </label>
-            <textarea
-              id="reservation-guest-comment"
-              name="comment"
-              rows={4}
-              className={inputClassName}
-              value={values.comment}
-              onChange={(event) => onFieldChange('comment', event.target.value)}
-              aria-invalid={fieldErrors.comment ? true : undefined}
-              aria-describedby={
-                fieldErrors.comment ? 'reservation-guest-comment-error' : undefined
-              }
-            />
-            {fieldErrors.comment && (
-              <p
-                id="reservation-guest-comment-error"
-                className="text-sm text-destructive"
-              >
-                {fieldErrors.comment}
-              </p>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={isSubmitting}>
-              Записаться
-            </Button>
-            {generalError && (
-              <p role="alert" className="text-sm text-destructive">
-                {generalError}
-              </p>
-            )}
-          </div>
-        </form>
-      </CardContent>
-    </Card>
-  )
-}
-
-interface ReservationConfirmationProps {
-  reservation: Reservation
-  timeZone: string
-}
-
-function ReservationConfirmation({
-  reservation,
-  timeZone,
-}: ReservationConfirmationProps) {
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3">
-        <h2 className="text-2xl font-semibold tracking-tight">Вы записаны</h2>
-        <p className="text-lg font-medium">{reservation.meetingType.title}</p>
-        <p className="text-sm text-muted-foreground">
-          {formatReservationInterval(reservation.start, reservation.end, timeZone)}
-        </p>
-      </div>
-
-      <section className="flex flex-col gap-2">
-        <h3 className="font-heading text-base leading-snug font-medium">Данные Гостя</h3>
-        <p>{reservation.guest.name}</p>
-        <p>{reservation.guest.email}</p>
-        {reservation.guest.comment !== '' && (
-          <p className="whitespace-pre-line">{reservation.guest.comment}</p>
-        )}
-      </section>
-
-      <nav aria-label="Действия после записи" className="flex flex-wrap gap-4">
-        <Link to="/book" className={linkClassName}>
-          Записаться ещё раз
-        </Link>
-        <Link to="/" className={linkClassName}>
-          На главную
-        </Link>
-      </nav>
     </div>
   )
 }

@@ -1,34 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createMeetingType } from './helpers/fixtures.js'
 import { startTestApp, type TestApp } from './helpers/http.js'
 import { expectOpenApiResponse } from './helpers/openapi.js'
 
+const createReservationOperation = { method: 'POST', path: '/api/reservations' } as const
 const listReservationsOperation = { method: 'GET', path: '/api/reservations' } as const
 const uuidV4Pattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
-
-async function createMeetingType(
-  api: TestApp,
-  overrides: Partial<{
-    id: string
-    title: string
-    description: string
-    durationMinutes: number
-  }> = {},
-) {
-  const body = {
-    id: 'consultation-60',
-    title: 'Консультация',
-    description: 'Разбор задачи',
-    durationMinutes: 60,
-    ...overrides,
-  }
-  const response = await api.request('/api/meeting-types', {
-    method: 'POST',
-    json: body,
-  })
-  expect(response.status).toBe(201)
-  return body
-}
 
 async function createReservation(
   api: TestApp,
@@ -51,6 +29,7 @@ async function createReservation(
     },
   })
   expect(response.status).toBe(201)
+  expectOpenApiResponse(response, createReservationOperation)
   return response.body as {
     id: string
     meetingType: { id: string; title: string }

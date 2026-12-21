@@ -31,6 +31,14 @@ export function meetingTypeNotFoundError(): ErrorResponse {
   }
 }
 
+export function meetingTypeIdTakenError(): ErrorResponse {
+  return {
+    code: 'MEETING_TYPE_ID_TAKEN',
+    message: 'Проверьте заполнение полей',
+    fieldErrors: [{ field: 'id', message: 'Тип встречи с таким id уже существует' }],
+  }
+}
+
 export function slotNotAvailableError(): ErrorResponse {
   return {
     code: 'SLOT_NOT_AVAILABLE',

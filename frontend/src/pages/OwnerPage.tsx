@@ -4,6 +4,9 @@ import { client } from '@/api/client'
 import { createMeetingType, listReservations, type Reservation } from '@/api/generated'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { OWNER_TIME_ZONE, formatReservationInterval } from '@/lib/datetime'
+import { extractFieldErrors, readErrorMessage } from '@/lib/guards'
+import { inputClassName, linkClassName } from '@/lib/styles'
 
 type FieldName = 'id' | 'title' | 'description' | 'durationMinutes'
 type FormValues = Record<FieldName, string>
@@ -21,94 +24,16 @@ type ReservationsState =
   | { status: 'error' }
   | { status: 'loaded'; reservations: Reservation[] }
 
-const fieldNameSet = new Set<string>(['id', 'title', 'description', 'durationMinutes'])
+const fieldNameMap = new Map<string, FieldName>([
+  ['id', 'id'],
+  ['title', 'title'],
+  ['description', 'description'],
+  ['durationMinutes', 'durationMinutes'],
+])
 const createErrorMessage = 'Не удалось создать тип встречи. Попробуйте ещё раз позже.'
 const loadReservationsErrorMessage = 'Не удалось загрузить данные. Попробуйте ещё раз.'
-const ownerTimeZone = 'Europe/Moscow'
-const monthGenitiveNames = [
-  'января',
-  'февраля',
-  'марта',
-  'апреля',
-  'мая',
-  'июня',
-  'июля',
-  'августа',
-  'сентября',
-  'октября',
-  'ноября',
-  'декабря',
-]
-const linkClassName =
-  'text-sm font-medium text-primary underline underline-offset-4 hover:text-primary/80'
-const inputClassName =
-  'w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40'
 
-function formatTime(instant: string, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('ru-RU', {
-    timeZone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date(instant))
-  const hour = parts.find((part) => part.type === 'hour')?.value ?? ''
-  const minute = parts.find((part) => part.type === 'minute')?.value ?? ''
-  return `${hour}:${minute}`
-}
-
-function formatReservationInterval(
-  start: string,
-  end: string,
-  timeZone: string,
-): string {
-  const parts = new Intl.DateTimeFormat('ru-RU', {
-    timeZone,
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-  }).formatToParts(new Date(start))
-  const partValue = (type: string) =>
-    parts.find((part) => part.type === type)?.value ?? ''
-  const year = Number(partValue('year'))
-  const month = Number(partValue('month'))
-  const day = Number(partValue('day'))
-  const monthName = monthGenitiveNames[month - 1] ?? ''
-  return `${day} ${monthName} ${year}, ${formatTime(start, timeZone)}\u2013${formatTime(end, timeZone)} (${timeZone})`
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function isFieldName(value: string): value is FieldName {
-  return fieldNameSet.has(value)
-}
-
-function extractFieldErrors(error: unknown): FieldErrors | null {
-  if (!isRecord(error) || !Array.isArray(error.fieldErrors)) {
-    return null
-  }
-
-  const fieldErrors: FieldErrors = {}
-  let hasFieldError = false
-
-  for (const item of error.fieldErrors) {
-    if (
-      !isRecord(item) ||
-      typeof item.field !== 'string' ||
-      typeof item.message !== 'string' ||
-      !isFieldName(item.field)
-    ) {
-      continue
-    }
-    fieldErrors[item.field] = item.message
-    hasFieldError = true
-  }
-
-  return hasFieldError ? fieldErrors : null
-}
-
-function UpcomingReservationsBlock() {
+function ReservationsListBlock() {
   const [state, setState] = useState<ReservationsState>({ status: 'loading' })
   const [requestId, setRequestId] = useState(0)
 
@@ -198,7 +123,7 @@ function UpcomingReservationsBlock() {
                       {formatReservationInterval(
                         reservation.start,
                         reservation.end,
-                        ownerTimeZone,
+                        OWNER_TIME_ZONE,
                       )}
                     </p>
                   </div>
@@ -263,14 +188,15 @@ function OwnerPage() {
       const status = result.response?.status
       const error: unknown = result.error
 
-      if ((status === 400 || status === 409) && isRecord(error)) {
-        const nextFieldErrors = extractFieldErrors(error)
+      if (status === 400 || status === 409) {
+        const nextFieldErrors = extractFieldErrors(error, fieldNameMap)
         if (nextFieldErrors) {
           setFieldErrors(nextFieldErrors)
           return
         }
-        if (typeof error.message === 'string' && error.message.length > 0) {
-          setGeneralError(error.message)
+        const message = readErrorMessage(error)
+        if (message !== null) {
+          setGeneralError(message)
           return
         }
       }
@@ -310,152 +236,159 @@ function OwnerPage() {
                 Новый тип встречи
               </h2>
             </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="meeting-type-id" className="text-sm font-medium">
-                  id
-                </label>
-                <input
-                  id="meeting-type-id"
-                  name="id"
-                  type="text"
-                  autoComplete="off"
-                  className={inputClassName}
-                  value={values.id}
-                  onChange={(event) => setFieldValue('id', event.target.value)}
-                  aria-invalid={fieldErrors.id ? true : undefined}
-                  aria-describedby={
-                    fieldErrors.id
-                      ? 'meeting-type-id-hint meeting-type-id-error'
-                      : 'meeting-type-id-hint'
-                  }
-                />
-                <p id="meeting-type-id-hint" className="text-xs text-muted-foreground">
-                  Строчные латинские буквы, цифры и дефис; например, intro-call
-                </p>
-                {fieldErrors.id && (
-                  <p id="meeting-type-id-error" className="text-sm text-destructive">
-                    {fieldErrors.id}
+            <CardContent>
+              <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="meeting-type-id" className="text-sm font-medium">
+                    id
+                  </label>
+                  <input
+                    id="meeting-type-id"
+                    name="id"
+                    type="text"
+                    autoComplete="off"
+                    className={inputClassName}
+                    value={values.id}
+                    onChange={(event) => setFieldValue('id', event.target.value)}
+                    aria-invalid={fieldErrors.id ? true : undefined}
+                    aria-describedby={
+                      fieldErrors.id
+                        ? 'meeting-type-id-hint meeting-type-id-error'
+                        : 'meeting-type-id-hint'
+                    }
+                  />
+                  <p id="meeting-type-id-hint" className="text-xs text-muted-foreground">
+                    Строчные латинские буквы, цифры и дефис; например, intro-call
                   </p>
-                )}
-              </div>
+                  {fieldErrors.id && (
+                    <p id="meeting-type-id-error" className="text-sm text-destructive">
+                      {fieldErrors.id}
+                    </p>
+                  )}
+                </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="meeting-type-title" className="text-sm font-medium">
-                  Название
-                </label>
-                <input
-                  id="meeting-type-title"
-                  name="title"
-                  type="text"
-                  autoComplete="off"
-                  className={inputClassName}
-                  value={values.title}
-                  onChange={(event) => setFieldValue('title', event.target.value)}
-                  aria-invalid={fieldErrors.title ? true : undefined}
-                  aria-describedby={
-                    fieldErrors.title
-                      ? 'meeting-type-title-hint meeting-type-title-error'
-                      : 'meeting-type-title-hint'
-                  }
-                />
-                <p id="meeting-type-title-hint" className="text-xs text-muted-foreground">
-                  До 100 символов
-                </p>
-                {fieldErrors.title && (
-                  <p id="meeting-type-title-error" className="text-sm text-destructive">
-                    {fieldErrors.title}
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="meeting-type-title" className="text-sm font-medium">
+                    Название
+                  </label>
+                  <input
+                    id="meeting-type-title"
+                    name="title"
+                    type="text"
+                    autoComplete="off"
+                    className={inputClassName}
+                    value={values.title}
+                    onChange={(event) => setFieldValue('title', event.target.value)}
+                    aria-invalid={fieldErrors.title ? true : undefined}
+                    aria-describedby={
+                      fieldErrors.title
+                        ? 'meeting-type-title-hint meeting-type-title-error'
+                        : 'meeting-type-title-hint'
+                    }
+                  />
+                  <p id="meeting-type-title-hint" className="text-xs text-muted-foreground">
+                    До 100 символов
                   </p>
-                )}
-              </div>
+                  {fieldErrors.title && (
+                    <p id="meeting-type-title-error" className="text-sm text-destructive">
+                      {fieldErrors.title}
+                    </p>
+                  )}
+                </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="meeting-type-description" className="text-sm font-medium">
-                  Описание (необязательно)
-                </label>
-                <textarea
-                  id="meeting-type-description"
-                  name="description"
-                  rows={4}
-                  className={inputClassName}
-                  value={values.description}
-                  onChange={(event) => setFieldValue('description', event.target.value)}
-                  aria-invalid={fieldErrors.description ? true : undefined}
-                  aria-describedby={
-                    fieldErrors.description
-                      ? 'meeting-type-description-hint meeting-type-description-error'
-                      : 'meeting-type-description-hint'
-                  }
-                />
-                <p
-                  id="meeting-type-description-hint"
-                  className="text-xs text-muted-foreground"
-                >
-                  Простой текст до 500 символов
-                </p>
-                {fieldErrors.description && (
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="meeting-type-description" className="text-sm font-medium">
+                    Описание (необязательно)
+                  </label>
+                  <textarea
+                    id="meeting-type-description"
+                    name="description"
+                    rows={4}
+                    className={inputClassName}
+                    value={values.description}
+                    onChange={(event) =>
+                      setFieldValue('description', event.target.value)
+                    }
+                    aria-invalid={fieldErrors.description ? true : undefined}
+                    aria-describedby={
+                      fieldErrors.description
+                        ? 'meeting-type-description-hint meeting-type-description-error'
+                        : 'meeting-type-description-hint'
+                    }
+                  />
                   <p
-                    id="meeting-type-description-error"
-                    className="text-sm text-destructive"
+                    id="meeting-type-description-hint"
+                    className="text-xs text-muted-foreground"
                   >
-                    {fieldErrors.description}
+                    Простой текст до 500 символов
                   </p>
-                )}
-              </div>
+                  {fieldErrors.description && (
+                    <p
+                      id="meeting-type-description-error"
+                      className="text-sm text-destructive"
+                    >
+                      {fieldErrors.description}
+                    </p>
+                  )}
+                </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="meeting-type-duration" className="text-sm font-medium">
-                  Длительность, минут
-                </label>
-                <input
-                  id="meeting-type-duration"
-                  name="durationMinutes"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  className={inputClassName}
-                  value={values.durationMinutes}
-                  onChange={(event) => setFieldValue('durationMinutes', event.target.value)}
-                  aria-invalid={fieldErrors.durationMinutes ? true : undefined}
-                  aria-describedby={
-                    fieldErrors.durationMinutes
-                      ? 'meeting-type-duration-hint meeting-type-duration-error'
-                      : 'meeting-type-duration-hint'
-                  }
-                />
-                <p id="meeting-type-duration-hint" className="text-xs text-muted-foreground">
-                  Целое число от 15 до 540
-                </p>
-                {fieldErrors.durationMinutes && (
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="meeting-type-duration" className="text-sm font-medium">
+                    Длительность, минут
+                  </label>
+                  <input
+                    id="meeting-type-duration"
+                    name="durationMinutes"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    className={inputClassName}
+                    value={values.durationMinutes}
+                    onChange={(event) =>
+                      setFieldValue('durationMinutes', event.target.value)
+                    }
+                    aria-invalid={fieldErrors.durationMinutes ? true : undefined}
+                    aria-describedby={
+                      fieldErrors.durationMinutes
+                        ? 'meeting-type-duration-hint meeting-type-duration-error'
+                        : 'meeting-type-duration-hint'
+                    }
+                  />
                   <p
-                    id="meeting-type-duration-error"
-                    className="text-sm text-destructive"
+                    id="meeting-type-duration-hint"
+                    className="text-xs text-muted-foreground"
                   >
-                    {fieldErrors.durationMinutes}
+                    Целое число от 15 до 540
                   </p>
-                )}
-              </div>
+                  {fieldErrors.durationMinutes && (
+                    <p
+                      id="meeting-type-duration-error"
+                      className="text-sm text-destructive"
+                    >
+                      {fieldErrors.durationMinutes}
+                    </p>
+                  )}
+                </div>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <Button type="submit" disabled={isSubmitting}>
-                  Создать тип встречи
-                </Button>
-                {generalError && (
-                  <p role="alert" className="text-sm text-destructive">
-                    {generalError}
-                  </p>
-                )}
-                {showSuccess && (
-                  <p role="status" className="text-sm font-medium">
-                    Тип встречи создан
-                  </p>
-                )}
-              </div>
-            </form>
-          </CardContent>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button type="submit" disabled={isSubmitting}>
+                    Создать тип встречи
+                  </Button>
+                  {generalError && (
+                    <p role="alert" className="text-sm text-destructive">
+                      {generalError}
+                    </p>
+                  )}
+                  {showSuccess && (
+                    <p role="status" className="text-sm font-medium">
+                      Тип встречи создан
+                    </p>
+                  )}
+                </div>
+              </form>
+            </CardContent>
           </Card>
-          <UpcomingReservationsBlock />
+          <ReservationsListBlock />
         </div>
       </div>
     </>

@@ -1,11 +1,9 @@
 import { Link } from 'react-router'
+import { linkClassName } from '@/lib/styles'
 
 function HomeLink() {
   return (
-    <Link
-      to="/"
-      className="text-sm font-medium text-primary underline underline-offset-4 hover:text-primary/80"
-    >
+    <Link to="/" className={linkClassName}>
       На главную
     </Link>
   )

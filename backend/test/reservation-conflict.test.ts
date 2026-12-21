@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createMeetingType } from './helpers/fixtures.js'
 import { startTestApp, type TestApp } from './helpers/http.js'
 import { expectOpenApiResponse } from './helpers/openapi.js'
 
 const createReservationOperation = { method: 'POST', path: '/api/reservations' } as const
 const listReservationsOperation = { method: 'GET', path: '/api/reservations' } as const
-const createMeetingTypeOperation = { method: 'POST', path: '/api/meeting-types' } as const
 
 const conflictBody = {
   code: 'RESERVATION_CONFLICT',
@@ -76,31 +76,6 @@ function reservationBody(
   guest: Record<string, unknown> = defaultGuest,
 ) {
   return { meetingTypeId, start, guest }
-}
-
-async function createMeetingType(
-  api: TestApp,
-  overrides: Partial<{
-    id: string
-    title: string
-    description: string
-    durationMinutes: number
-  }> = {},
-) {
-  const body = {
-    id: 'consultation-60',
-    title: 'Консультация',
-    description: 'Разбор задачи',
-    durationMinutes: 60,
-    ...overrides,
-  }
-  const response = await api.request('/api/meeting-types', {
-    method: 'POST',
-    json: body,
-  })
-  expect(response.status).toBe(201)
-  expectOpenApiResponse(response, createMeetingTypeOperation)
-  return body
 }
 
 async function createAllMeetingTypes(api: TestApp) {

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createMeetingType } from './helpers/fixtures.js'
 import { startTestApp, type TestApp } from './helpers/http.js'
 import { expectOpenApiResponse, loadProjectOpenApiDocument } from './helpers/openapi.js'
 
@@ -233,10 +234,7 @@ describe('POST /api/meeting-types', () => {
   })
 
   it('проверяет поля раньше повтора id', async () => {
-    await api.request('/api/meeting-types', {
-      method: 'POST',
-      json: validBody({ id: 'intro-call' }),
-    })
+    await createMeetingType(api, { id: 'intro-call' })
 
     const response = await api.request('/api/meeting-types', {
       method: 'POST',
@@ -388,18 +386,9 @@ describe('GET /api/meeting-types', () => {
   })
 
   it('добавляет новый тип встречи в конец каталога', async () => {
-    for (const id of ['first-call', 'second-call']) {
-      const created = await api.request('/api/meeting-types', {
-        method: 'POST',
-        json: validBody({ id }),
-      })
-      expect(created.status).toBe(201)
+    for (const id of ['first-call', 'second-call', 'third-call']) {
+      await createMeetingType(api, { id })
     }
-
-    await api.request('/api/meeting-types', {
-      method: 'POST',
-      json: validBody({ id: 'third-call' }),
-    })
 
     const response = await api.request<Array<{ id: string }>>('/api/meeting-types')
 

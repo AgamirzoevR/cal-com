@@ -73,19 +73,19 @@ test('владелец создаёт тип встречи, гость запи
   await expect(
     ownerPage.getByRole('heading', { name: 'Предстоящие встречи' }),
   ).toBeVisible()
-  const upcomingItem = ownerPage
+  const reservationItem = ownerPage
     .getByRole('listitem')
     .filter({ hasText: 'Консультация (consultation-60)' })
-  await expect(upcomingItem).toBeVisible()
+  await expect(reservationItem).toBeVisible()
   await expect(
-    upcomingItem.getByText('Консультация (consultation-60)', { exact: true }),
+    reservationItem.getByText('Консультация (consultation-60)', { exact: true }),
   ).toBeVisible()
-  await expect(upcomingItem.getByText(reservationInterval, { exact: true })).toBeVisible()
-  await expect(upcomingItem.getByRole('heading', { name: 'Данные Гостя' })).toBeVisible()
-  await expect(upcomingItem.getByText('Анна Петрова', { exact: true })).toBeVisible()
-  await expect(upcomingItem.getByText('anna@example.com', { exact: true })).toBeVisible()
+  await expect(reservationItem.getByText(reservationInterval, { exact: true })).toBeVisible()
+  await expect(reservationItem.getByRole('heading', { name: 'Данные Гостя' })).toBeVisible()
+  await expect(reservationItem.getByText('Анна Петрова', { exact: true })).toBeVisible()
+  await expect(reservationItem.getByText('anna@example.com', { exact: true })).toBeVisible()
   await expect(
-    upcomingItem.getByText('Нужно обсудить сроки проекта', { exact: true }),
+    reservationItem.getByText('Нужно обсудить сроки проекта', { exact: true }),
   ).toBeVisible()
 
   await expect(staleSlots.getByRole('button', { name: '10:00', exact: true })).toBeVisible()

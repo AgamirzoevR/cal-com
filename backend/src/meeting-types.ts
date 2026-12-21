@@ -1,11 +1,14 @@
 import type { FastifyInstance } from 'fastify'
 import {
+  fieldValidationError,
   invalidRequestError,
+  meetingTypeIdTakenError,
   meetingTypeNotFoundError,
   type FieldError,
 } from './errors.js'
 import { buildSlotsResponse } from './slots.js'
 import type { MeetingType } from './store.js'
+import { isRecord } from './validation.js'
 
 const fieldMessages = {
   id: 'Укажите id из строчных латинских букв, цифр и дефиса (от 1 до 50 символов), например, intro-call',
@@ -20,10 +23,6 @@ const lineBreakPattern = /[\r\n]/
 type ValidationResult =
   | { ok: true; meetingType: MeetingType }
   | { ok: false; fieldErrors: FieldError[] }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 export function validateCreateMeetingType(body: Record<string, unknown>): ValidationResult {
   const fieldErrors: FieldError[] = []
@@ -134,22 +133,12 @@ export function registerMeetingTypeRoutes(app: FastifyInstance): void {
 
     const result = validateCreateMeetingType(body)
     if (!result.ok) {
-      return reply.code(400).send({
-        code: 'VALIDATION_ERROR',
-        message: 'Проверьте заполнение полей',
-        fieldErrors: result.fieldErrors,
-      })
+      return reply.code(400).send(fieldValidationError(result.fieldErrors))
     }
 
     const { meetingType } = result
     if (app.store.meetingTypes.has(meetingType.id)) {
-      return reply.code(409).send({
-        code: 'MEETING_TYPE_ID_TAKEN',
-        message: 'Проверьте заполнение полей',
-        fieldErrors: [
-          { field: 'id', message: 'Тип встречи с таким id уже существует' },
-        ],
-      })
+      return reply.code(409).send(meetingTypeIdTakenError())
     }
 
     app.store.meetingTypes.set(meetingType.id, meetingType)

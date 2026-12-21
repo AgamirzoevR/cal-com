@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createMeetingType } from './helpers/fixtures.js'
 import { startTestApp, type TestApp } from './helpers/http.js'
 import { expectOpenApiResponse, loadProjectOpenApiDocument } from './helpers/openapi.js'
 
-const createMeetingTypeOperation = { method: 'POST', path: '/api/meeting-types' } as const
+const createReservationOperation = { method: 'POST', path: '/api/reservations' } as const
 
 const notFoundBody = {
   code: 'MEETING_TYPE_NOT_FOUND',
@@ -45,31 +46,6 @@ function getMeetingTypeOperation(id: string) {
 
 function getSlotsOperation(id: string) {
   return { method: 'GET', path: `/api/meeting-types/${id}/slots` } as const
-}
-
-async function createMeetingType(
-  api: TestApp,
-  overrides: Partial<{
-    id: string
-    title: string
-    description: string
-    durationMinutes: number
-  }> = {},
-) {
-  const body = {
-    id: 'consultation-60',
-    title: 'Консультация',
-    description: 'Разбор задачи',
-    durationMinutes: 60,
-    ...overrides,
-  }
-  const response = await api.request('/api/meeting-types', {
-    method: 'POST',
-    json: body,
-  })
-  expect(response.status).toBe(201)
-  expectOpenApiResponse(response, createMeetingTypeOperation)
-  return body
 }
 
 describe('GET /api/meeting-types/{id}', () => {
@@ -311,24 +287,34 @@ describe('GET /api/meeting-types/{id}/slots', () => {
 
   it('исключает Слоты, пересекающиеся с существующими Записями любого Типа встречи', async () => {
     await createMeetingType(api)
+    await createMeetingType(api, {
+      id: 'other-type',
+      title: 'Другой тип',
+      durationMinutes: 30,
+    })
     currentNow = new Date('2026-12-21T05:00:00Z')
 
-    api.app.store.reservations.push(
-      {
-        id: '3f2a9c1e-7b4d-4e8a-9c0f-1a2b3c4d5e6f',
-        meetingType: { id: 'other-type', title: 'Другой тип' },
-        start: new Date('2026-12-21T07:00:00Z'),
-        end: new Date('2026-12-21T07:30:00Z'),
+    const otherTypeReservation = await api.request('/api/reservations', {
+      method: 'POST',
+      json: {
+        meetingTypeId: 'other-type',
+        start: '2026-12-21T07:00:00Z',
         guest: { name: 'Анна Петрова', email: 'anna@example.com', comment: '' },
       },
-      {
-        id: '4f2a9c1e-7b4d-4e8a-9c0f-1a2b3c4d5e6f',
-        meetingType: { id: 'consultation-60', title: 'Консультация' },
-        start: new Date('2026-12-21T08:00:00Z'),
-        end: new Date('2026-12-21T09:00:00Z'),
+    })
+    expect(otherTypeReservation.status).toBe(201)
+    expectOpenApiResponse(otherTypeReservation, createReservationOperation)
+
+    const consultationReservation = await api.request('/api/reservations', {
+      method: 'POST',
+      json: {
+        meetingTypeId: 'consultation-60',
+        start: '2026-12-21T08:00:00Z',
         guest: { name: 'Иван Иванов', email: 'ivan@example.com', comment: '' },
       },
-    )
+    })
+    expect(consultationReservation.status).toBe(201)
+    expectOpenApiResponse(consultationReservation, createReservationOperation)
 
     const response = await api.request<{
       days: Array<{ date: string; slots: Array<{ start: string; end: string }> }>
