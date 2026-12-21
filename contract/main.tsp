@@ -138,6 +138,13 @@ op getMeetingTypeSlots(
 };
 
 @route("/api/reservations")
+@get
+op listReservations(): {
+  @statusCode statusCode: 200;
+  @body body: Reservation[];
+};
+
+@route("/api/reservations")
 @post
 op createReservation(
   @body body: CreateReservationRequest,

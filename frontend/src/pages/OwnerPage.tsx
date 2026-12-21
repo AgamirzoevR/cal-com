@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { client } from '@/api/client'
-import { createMeetingType } from '@/api/generated'
+import { createMeetingType, listReservations, type Reservation } from '@/api/generated'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 
@@ -16,12 +16,65 @@ const emptyValues: FormValues = {
   durationMinutes: '',
 }
 
+type ReservationsState =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'loaded'; reservations: Reservation[] }
+
 const fieldNameSet = new Set<string>(['id', 'title', 'description', 'durationMinutes'])
 const createErrorMessage = 'Не удалось создать тип встречи. Попробуйте ещё раз позже.'
+const loadReservationsErrorMessage = 'Не удалось загрузить данные. Попробуйте ещё раз.'
+const ownerTimeZone = 'Europe/Moscow'
+const monthGenitiveNames = [
+  'января',
+  'февраля',
+  'марта',
+  'апреля',
+  'мая',
+  'июня',
+  'июля',
+  'августа',
+  'сентября',
+  'октября',
+  'ноября',
+  'декабря',
+]
 const linkClassName =
   'text-sm font-medium text-primary underline underline-offset-4 hover:text-primary/80'
 const inputClassName =
   'w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40'
+
+function formatTime(instant: string, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('ru-RU', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(instant))
+  const hour = parts.find((part) => part.type === 'hour')?.value ?? ''
+  const minute = parts.find((part) => part.type === 'minute')?.value ?? ''
+  return `${hour}:${minute}`
+}
+
+function formatReservationInterval(
+  start: string,
+  end: string,
+  timeZone: string,
+): string {
+  const parts = new Intl.DateTimeFormat('ru-RU', {
+    timeZone,
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+  }).formatToParts(new Date(start))
+  const partValue = (type: string) =>
+    parts.find((part) => part.type === type)?.value ?? ''
+  const year = Number(partValue('year'))
+  const month = Number(partValue('month'))
+  const day = Number(partValue('day'))
+  const monthName = monthGenitiveNames[month - 1] ?? ''
+  return `${day} ${monthName} ${year}, ${formatTime(start, timeZone)}\u2013${formatTime(end, timeZone)} (${timeZone})`
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -53,6 +106,119 @@ function extractFieldErrors(error: unknown): FieldErrors | null {
   }
 
   return hasFieldError ? fieldErrors : null
+}
+
+function UpcomingReservationsBlock() {
+  const [state, setState] = useState<ReservationsState>({ status: 'loading' })
+  const [requestId, setRequestId] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadReservations() {
+      try {
+        const result = await listReservations({ client })
+        if (cancelled) {
+          return
+        }
+        if (result.data !== undefined) {
+          setState({ status: 'loaded', reservations: result.data })
+        } else {
+          setState({ status: 'error' })
+        }
+      } catch {
+        if (!cancelled) {
+          setState({ status: 'error' })
+        }
+      }
+    }
+
+    void loadReservations()
+
+    return () => {
+      cancelled = true
+    }
+  }, [requestId])
+
+  function handleReload() {
+    setState({ status: 'loading' })
+    setRequestId((value) => value + 1)
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-heading text-base leading-snug font-medium">
+            Предстоящие встречи
+          </h2>
+          {state.status === 'loaded' && (
+            <Button type="button" variant="outline" size="sm" onClick={handleReload}>
+              Обновить
+            </Button>
+          )}
+        </div>
+      </CardHeader>
+      <CardContent>
+        {state.status === 'loading' && (
+          <p className="text-muted-foreground">Загрузка…</p>
+        )}
+
+        {state.status === 'error' && (
+          <div role="alert" className="flex flex-col items-start gap-4">
+            <p>{loadReservationsErrorMessage}</p>
+            <Button type="button" onClick={handleReload}>
+              Повторить
+            </Button>
+          </div>
+        )}
+
+        {state.status === 'loaded' &&
+          (state.reservations.length === 0 ? (
+            <div className="flex flex-col gap-1.5">
+              <h3 className="font-heading text-base leading-snug font-medium">
+                Пока нет предстоящих встреч
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                Когда гость запишется на звонок, встреча появится здесь.
+              </p>
+            </div>
+          ) : (
+            <ul className="flex flex-col gap-4">
+              {state.reservations.map((reservation) => (
+                <li
+                  key={reservation.id}
+                  className="flex flex-col gap-3 border-b pb-4 last:border-b-0 last:pb-0"
+                >
+                  <div className="flex flex-col gap-1">
+                    <p className="text-sm font-medium">
+                      {reservation.meetingType.title} ({reservation.meetingType.id})
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {formatReservationInterval(
+                        reservation.start,
+                        reservation.end,
+                        ownerTimeZone,
+                      )}
+                    </p>
+                  </div>
+                  <section className="flex flex-col gap-1">
+                    <h3 className="font-heading text-sm leading-snug font-medium">
+                      Данные Гостя
+                    </h3>
+                    <p>{reservation.guest.name}</p>
+                    <p>{reservation.guest.email}</p>
+                    {reservation.guest.comment !== '' && (
+                      <p className="whitespace-pre-line">{reservation.guest.comment}</p>
+                    )}
+                  </section>
+                </li>
+              ))}
+            </ul>
+          ))}
+      </CardContent>
+    </Card>
+  )
 }
 
 function OwnerPage() {
@@ -137,12 +303,13 @@ function OwnerPage() {
           </nav>
         </div>
 
-        <Card>
-          <CardHeader>
-            <h2 className="font-heading text-base leading-snug font-medium">
-              Новый тип встречи
-            </h2>
-          </CardHeader>
+        <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
+          <Card>
+            <CardHeader>
+              <h2 className="font-heading text-base leading-snug font-medium">
+                Новый тип встречи
+              </h2>
+            </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
               <div className="flex flex-col gap-1.5">
@@ -287,7 +454,9 @@ function OwnerPage() {
               </div>
             </form>
           </CardContent>
-        </Card>
+          </Card>
+          <UpcomingReservationsBlock />
+        </div>
       </div>
     </>
   )

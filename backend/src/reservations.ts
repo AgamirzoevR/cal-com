@@ -8,6 +8,7 @@ import {
   type FieldError,
 } from './errors.js'
 import { isSlotAvailable } from './slots.js'
+import type { Reservation } from './store.js'
 import {
   formatCanonicalInstant,
   parseCanonicalUtcInstant,
@@ -155,7 +156,25 @@ export function validateCreateReservation(
   }
 }
 
+function toReservationResponse(reservation: Reservation) {
+  return {
+    id: reservation.id,
+    meetingType: reservation.meetingType,
+    start: formatCanonicalInstant(reservation.start),
+    end: formatCanonicalInstant(reservation.end),
+    guest: reservation.guest,
+  }
+}
+
 export function registerReservationRoutes(app: FastifyInstance): void {
+  app.get('/api/reservations', async () => {
+    const now = app.now()
+    return app.store.reservations
+      .filter((reservation) => reservation.start.getTime() > now.getTime())
+      .sort((first, second) => first.start.getTime() - second.start.getTime())
+      .map(toReservationResponse)
+  })
+
   app.post('/api/reservations', async (request, reply) => {
     const body: unknown = request.body
     if (!isRecord(body)) {
@@ -194,12 +213,6 @@ export function registerReservationRoutes(app: FastifyInstance): void {
     }
     app.store.reservations.push(reservation)
 
-    return reply.code(201).send({
-      id: reservation.id,
-      meetingType: reservation.meetingType,
-      start: formatCanonicalInstant(reservation.start),
-      end: formatCanonicalInstant(reservation.end),
-      guest: reservation.guest,
-    })
+    return reply.code(201).send(toReservationResponse(reservation))
   })
 }

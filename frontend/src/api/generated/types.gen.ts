@@ -187,6 +187,22 @@ export type GetMeetingTypeSlotsResponses = {
 
 export type GetMeetingTypeSlotsResponse = GetMeetingTypeSlotsResponses[keyof GetMeetingTypeSlotsResponses];
 
+export type ListReservationsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/reservations';
+};
+
+export type ListReservationsResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: Array<Reservation>;
+};
+
+export type ListReservationsResponse = ListReservationsResponses[keyof ListReservationsResponses];
+
 export type CreateReservationData = {
     body: CreateReservationRequest;
     path?: never;
