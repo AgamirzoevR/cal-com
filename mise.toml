@@ -36,6 +36,10 @@ run = "pnpm run build"
 description = "Run tests"
 run = "pnpm run test"
 
+[tasks."test:e2e"]
+description = "Run the Playwright browser scenario in Chromium"
+run = "pnpm run test:e2e"
+
 [tasks.lint]
 description = "Lint the workspace with oxlint"
 run = "pnpm run lint"

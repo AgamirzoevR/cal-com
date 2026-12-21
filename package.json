@@ -12,10 +12,12 @@
     "generate": "pnpm --filter @cal-com/contract generate",
     "build": "pnpm -r build",
     "test": "pnpm -r --if-present test",
+    "test:e2e": "playwright test",
     "lint": "oxlint --deny-warnings",
     "typecheck": "pnpm -r typecheck"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "oxlint": "^1.98.0"
   }
 }

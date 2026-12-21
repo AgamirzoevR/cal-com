@@ -6,8 +6,13 @@ import { defineConfig } from 'vitest/config'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, import.meta.dirname, ['VITE_', 'API_PROXY_TARGET'])
+  const env = loadEnv(mode, import.meta.dirname, [
+    'VITE_',
+    'API_PROXY_TARGET',
+    'E2E_',
+  ])
   const apiProxyTarget = env.API_PROXY_TARGET || 'http://127.0.0.1:3100'
+  const devServerPort = Number(env.E2E_FRONTEND_PORT ?? 5173)
 
   return {
     plugins: [react(), tailwindcss()],
@@ -18,7 +23,7 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       host: '127.0.0.1',
-      port: 5173,
+      port: devServerPort,
       strictPort: true,
       proxy: {
         '/api': {
